@@ -17,6 +17,9 @@ const ts = (p) => page.evaluate((q) => window.__cc.toScreen(q), p);
 const snap = (n) => page.screenshot({ path: `${outDir}/${n}.png` });
 async function run(tag, reaction, shots) {
   await page.mouse.click(300, 300);
+  await page.mouse.move(800, 700);
+  await page.waitForTimeout(900);
+  await snap(`${tag}-intro`);
   const fired = new Set();
   let holding = false;
   const t0 = Date.now();
@@ -30,7 +33,7 @@ async function run(tag, reaction, shots) {
     }
     if (s.phase === 'track' && s.targets[0]) { const p = await ts(s.targets[0].pos); await page.mouse.move(p.x + 14, p.y); if (!holding) { await page.mouse.down(); holding = true; } }
     if (s.phase !== 'track' && holding) { await page.mouse.up(); holding = false; }
-    if (shots && ['flick', 'track', 'hold'].includes(s.phase) && s.phaseElapsedMs > 3000 && !taken.has(s.phase)) { taken.add(s.phase); await snap(`${tag}-${s.phase}`); }
+    if (shots && ['flick', 'track', 'hold'].includes(s.phase) && s.phaseElapsedMs > 3000 && !taken.has(s.phase) && (s.phase === 'track' || s.targets.some((t) => t.ageMs > 110 && t.ageMs < reaction - 40))) { taken.add(s.phase); await snap(`${tag}-${s.phase}`); }
     await page.waitForTimeout(15);
   }
   await page.waitForTimeout(2200);

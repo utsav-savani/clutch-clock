@@ -10,9 +10,10 @@ Category: **Category 3: Event Mini Game.**
 
 Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. One session is three 30-second drills, then a results screen, about two minutes in total, so the line keeps moving.
 
-- **Flick:** snap to targets before their ring runs out. Every click is measured against the flick direction, so the game knows whether you overshoot or stop short.
-- **Track:** hold the button and stay on a smoothly moving target. Lag behind the target is measured along its velocity.
-- **Hold the Angle:** targets peek from cover after a random delay. Clicking early is a false start, so players learn to pre-aim and react instead of spamming.
+- **A cast of original characters:** Zap the storm imp (Flick), Swift the bird-drone (Track), helmeted Raiders who lean out from cover (Hold the Angle), Nimbus the friendly first target, and Wisp, the ghost of today's #1. They blink, watch your mouse and react to their timers, and each body sits inside its hit area.
+- **Flick:** snap to storm imps before their ring runs out. Every click is measured against the flick direction, so the game knows whether you overshoot or stop short.
+- **Track:** hold the button and stay on Swift as it dives and banks. Lag behind the target is measured along its velocity.
+- **Hold the Angle:** Raiders peek from cover after a random delay, and their visor charges red before they fire. Clicking early is a false start, so players learn to pre-aim and react instead of spamming.
 - **Clutch Score and one tip:** a 0–1000 score, a sky-themed tier (Drizzle to Cloudbreaker) and one plain-language coaching tip for the biggest weakness, such as "Your flicks overshoot. Ease off in the last 10% of the swipe."
 - **Race today's #1 ghost:** every fan plays the same daily course, so the day's best run is recorded and replayed as a ghost cursor beside you, with a live "you lead / ghost leads" chip. The results screen says who won and by how much.
 - **"How you missed" replay:** results replay your worst flick in slow motion, with your real mouse path against the ideal line and a verdict like "Stopped 7 short".

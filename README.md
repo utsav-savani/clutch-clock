@@ -3,6 +3,17 @@
 **A 90-second booth aim trainer that tells you *how* you miss.**
 Three drills (Flick, Track, Hold the Angle), a Clutch Score out of 1000, one plain-language coaching tip, a live offline leaderboard on a second monitor, and a QR stats card fans keep on their phone. No Wi-Fi needed.
 
+It has a cast, not dots. Every character is original and drawn in code, so it stays sharp on any booth screen:
+- **Zap**, a cross storm imp with lightning horns, pops up in Flick and panics as its timer runs out.
+- **Swift**, an orange bird-drone, dives and banks through Track and beats its wings faster as it speeds up.
+- **Raiders**, helmeted rivals, lean out from cover in Hold the Angle; their visor charges red before they fire.
+- **Nimbus**, a friendly cloud, is the very first thing you click.
+- **Wisp** is the ghost of today's #1: a sheet ghost that swoops to each target, reaching for its aim.
+
+Characters blink and watch your mouse. Each one's body fits inside its hit area, so what you see is what you can hit.
+
+![The cast](docs/screens/cast.png)
+
 Three things that make it more than a reaction test:
 - **Race today's #1 ghost.** Everyone plays the same daily course, so the #1 run is recorded and replayed as a ghost cursor you race live, with a lead/behind chip on the HUD.
 - **"How you missed" replay.** Results replay your worst flick in slow motion: your mouse path, the ideal line, and whether you stopped short or overshot, in pixels.
@@ -62,7 +73,7 @@ src/
   app/      Wires the domain to ports (storage, clock, message bus)
     controller.ts, leaderboardService.ts, autoplay.ts, viewport.ts
   infra/    Browser adapters: localStorage, BroadcastChannel, WebAudio synth, QR
-  ui/       Rendering only: WebGL sky, Canvas 2D arena, DOM screens
+  ui/       Rendering only: WebGL sky, Canvas 2D arena + characters, DOM screens
 tests/
   unit/     Vitest, written before the code they cover
   e2e/      Playwright: real mouse plays full runs in a real browser
@@ -75,7 +86,7 @@ tools/soak/ Long-running bot that plays back-to-back runs and logs frame time + 
 - **Diagnosis, not just a score.** For every flick we record where the first click landed relative to the flick direction (overshoot vs. stop short), tracking lag along the target's velocity, and false starts on peeks. `diagnose()` picks the weakest drill and the most specific reason, then shows one sentence.
 - **Offline leaderboard.** One storage key per local day (rolls at midnight by itself), corrupt data is set aside instead of crashing, and the oldest days are pruned if storage fills. The second monitor listens on a `BroadcastChannel`.
 - **Stats card.** 24 bytes, CRC-8 checked, base64url in the URL fragment. The card page decodes it client-side and can save a PNG.
-- **No allocations in the hot path.** Particles come from fixed pools; sounds are synthesised (no audio files to decode).
+- **No allocations in the hot path.** Particles come from fixed pools; character bodies are baked once into offscreen sprites and only cheap parts (eyes, wings, tails) are drawn per frame; sounds are synthesised (no audio files to decode).
 
 ## Tests
 

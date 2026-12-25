@@ -3,6 +3,7 @@ import { ARENA } from '../../domain/config';
 import type { HoldConfig } from '../../domain/config';
 import type { TargetView } from '../../domain/drills/types';
 import type { MachineView } from '../../domain/machine';
+import { Cast } from './characters';
 import { Particles } from './particles';
 
 const C = {
@@ -29,10 +30,24 @@ export class ArenaRenderer {
   private trail: { x: number; y: number }[] = [];
   private time = 0;
   private holdAngles: HoldConfig['angles'] = [];
-  reducedMotion = false;
+  readonly cast: Cast;
+  private _reduced = false;
+  get reducedMotion(): boolean {
+    return this._reduced;
+  }
+  set reducedMotion(v: boolean) {
+    this._reduced = v;
+    this.cast.reducedMotion = v;
+  }
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d', { alpha: true })!;
+    this.cast = new Cast(this.ctx);
+  }
+
+  /** Where the player's pointer is (arena units), so characters can look at it. */
+  setPointer(p: { x: number; y: number } | null): void {
+    this.cast.pointer = p;
   }
 
   setHoldAngles(a: HoldConfig['angles']): void {
@@ -51,6 +66,7 @@ export class ArenaRenderer {
   render(v: MachineView, vp: Viewport, dpr: number, dt: number, clip?: { x: number; y: number; w: number; h: number }): void {
     const ctx = this.ctx;
     this.time += dt;
+    this.dt = dt;
     this.fx.step(dt);
     this.shake *= Math.exp(-dt * 14);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -67,7 +83,10 @@ export class ArenaRenderer {
 
     if (v.phase === 'hold' || (v.phase === 'brief' && v.drill === 'hold')) this.drawCover(v);
     if (v.phase !== 'track') this.trail.length = 0;
-    if (!v.ghost) this.ghostTrail.length = 0;
+    if (!v.ghost) {
+      this.ghostTrail.length = 0;
+      this.ghostBody.live = false;
+    } else this.drawGhost(v.ghost.cursor, v.ghost.initials, v.ghost.held);
     for (const t of v.targets) {
       if (t.kind === 'flick') this.drawFlick(t);
       else if (t.kind === 'track') this.drawTrack(t);
@@ -75,38 +94,11 @@ export class ArenaRenderer {
       else this.drawIntro(t);
     }
     if (v.phase === 'hold') this.drawCoverFront();
-    if (v.ghost) this.drawGhost(v.ghost.cursor, v.ghost.initials, v.ghost.held);
     this.drawFx();
     ctx.restore();
   }
 
   // ── targets ───────────────────────────────────────────────
-
-  private disc(x: number, y: number, r: number, alpha = 1): void {
-    const ctx = this.ctx;
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
-    ctx.fillStyle = C.ink;
-    ctx.fill();
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, C.signal2);
-    g.addColorStop(1, C.signal);
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, r * 0.09);
-    ctx.strokeStyle = C.cream;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.58, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.16, 0, Math.PI * 2);
-    ctx.fillStyle = C.ink;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
 
   private ticks(x: number, y: number, r: number, rot: number, color: string, len = 10): void {
     const ctx = this.ctx;
@@ -135,21 +127,27 @@ export class ArenaRenderer {
     ctx.arc(t.pos.x, t.pos.y, t.r + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    this.disc(t.pos.x, t.pos.y, r);
+    void r;
+    this.cast.zap(t.id, t.pos.x, t.pos.y, t.r, this.time, k, left);
   }
 
   private drawTrack(t: TargetView): void {
     const ctx = this.ctx;
     this.trail.push({ x: t.pos.x, y: t.pos.y });
-    if (this.trail.length > 18) this.trail.shift();
-    for (let i = 0; i < this.trail.length; i++) {
-      const p = this.trail[i]!;
-      const a = i / this.trail.length;
-      ctx.globalAlpha = a * 0.22;
+    if (this.trail.length > 22) this.trail.shift();
+    // contrail
+    ctx.lineCap = 'round';
+    for (let i = 1; i < this.trail.length; i++) {
+      const a = this.trail[i - 1]!;
+      const b = this.trail[i]!;
+      const f = i / this.trail.length;
+      ctx.globalAlpha = f * 0.35;
+      ctx.strokeStyle = t.engaged ? C.good : C.cream;
+      ctx.lineWidth = 4 + f * 10;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, t.r * (0.4 + 0.6 * a), 0, Math.PI * 2);
-      ctx.fillStyle = C.cream;
-      ctx.fill();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
     if (t.engaged) {
@@ -158,16 +156,18 @@ export class ArenaRenderer {
       ctx.arc(t.pos.x, t.pos.y, t.r + 16 + pulse * 6, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(54, 226, 161, 0.18)';
       ctx.fill();
-      this.ticks(t.pos.x, t.pos.y, t.r + 4, this.time * 3, C.good, 14);
-    } else this.ticks(t.pos.x, t.pos.y, t.r, Math.PI / 4, C.cream, 8);
-    this.disc(t.pos.x, t.pos.y, t.r);
-    if (t.engaged) {
-      ctx.beginPath();
-      ctx.arc(t.pos.x, t.pos.y, t.r * 0.58, 0, Math.PI * 2);
-      ctx.strokeStyle = C.good;
-      ctx.lineWidth = 5;
-      ctx.stroke();
-    }
+      this.ticks(t.pos.x, t.pos.y, t.r + 10, this.time * 3, C.good, 14);
+    } else this.ticks(t.pos.x, t.pos.y, t.r + 8, Math.PI / 4, 'rgba(244,239,230,0.7)', 8);
+    const vel = t.vel ?? this.trailVel();
+    this.cast.swift(t.pos.x, t.pos.y, t.r, this.time, vel, !!t.engaged);
+  }
+
+  private trailVel(): { x: number; y: number } {
+    const n = this.trail.length;
+    if (n < 2) return { x: 1, y: 0 };
+    const a = this.trail[Math.max(0, n - 4)]!;
+    const b = this.trail[n - 1]!;
+    return { x: b.x - a.x, y: b.y - a.y };
   }
 
   /** Cover the peeks hide behind: chamfered ink slabs with hatching, drawn behind and in front of the target. */
@@ -255,8 +255,7 @@ export class ArenaRenderer {
       else x -= cover.dir * (1 - ease) * t.r * 2.4;
     }
     const left = t.lifeMs ? 1 - t.ageMs / t.lifeMs : 1;
-    this.disc(x, y, t.r);
-    this.ticks(x, y, t.r, Math.PI / 4, left < 0.35 ? C.bad : C.cream, 9);
+    this.cast.raider(t.id, x, y, t.r, this.time, cover ? cover.dir : 0, left);
   }
 
   private drawIntro(t: TargetView): void {
@@ -272,54 +271,51 @@ export class ArenaRenderer {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    const breathe = this.reducedMotion ? 1 : 1 + Math.sin(s * 4) * 0.04;
-    this.disc(t.pos.x, t.pos.y, t.r * breathe);
-    this.ticks(t.pos.x, t.pos.y, t.r * breathe, s * 0.8, C.cream, 16);
+    this.ticks(t.pos.x, t.pos.y, t.r + 14, s * 0.8, C.cream, 16);
+    this.cast.nimbus(t.pos.x, t.pos.y, t.r, s);
   }
 
-  /** The leader's ghost: a translucent crosshair with their initials, trailing a short tail. */
+  /**
+   * The leader's ghost: Wisp floats up-left of the recorded cursor and flies
+   * there on a critically damped spring, so a flick reads as a swoop rather
+   * than a teleport. It is drawn behind the player's targets so it never hides one.
+   */
   private ghostTrail: { x: number; y: number }[] = [];
+  private ghostBody = { x: 0, y: 0, live: false };
+  private dt = 0;
   private drawGhost(p: { x: number; y: number }, initials: string, held: boolean): void {
-    const ctx = this.ctx;
-    this.ghostTrail.push({ x: p.x, y: p.y });
-    if (this.ghostTrail.length > 10) this.ghostTrail.shift();
-    ctx.lineCap = 'round';
-    for (let i = 1; i < this.ghostTrail.length; i++) {
-      const a = this.ghostTrail[i - 1]!;
-      const b = this.ghostTrail[i]!;
-      ctx.globalAlpha = (i / this.ghostTrail.length) * 0.35;
-      ctx.strokeStyle = '#BFE3FF';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
+    const g = this.ghostBody;
+    const tx = p.x - 44;
+    const ty = p.y - 46;
+    if (!g.live) {
+      g.x = tx;
+      g.y = ty;
+      g.live = true;
+    } else {
+      // Exponential approach: unconditionally stable at any frame time.
+      const f = Math.exp(-14 * Math.min(this.dt, 0.1));
+      g.x = tx + (g.x - tx) * f;
+      g.y = ty + (g.y - ty) * f;
     }
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = '#BFE3FF';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([5, 5]);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, held ? 15 : 18, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      ctx.beginPath();
-      ctx.moveTo(p.x + Math.cos(a) * 22, p.y + Math.sin(a) * 22);
-      ctx.lineTo(p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30);
-      ctx.stroke();
+    const last = this.ghostTrail[this.ghostTrail.length - 1];
+    if (!last || Math.hypot(last.x - g.x, last.y - g.y) > 0.5) {
+      const pt = this.ghostTrail.length >= 14 ? this.ghostTrail.shift()! : { x: 0, y: 0 };
+      pt.x = g.x;
+      pt.y = g.y;
+      this.ghostTrail.push(pt);
     }
-    ctx.font = "700 15px 'JetBrains Mono', monospace";
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const label = `GHOST ${initials}`;
-    const w = ctx.measureText(label).width + 14;
-    ctx.fillStyle = 'rgba(7,20,43,0.75)';
-    ctx.fillRect(p.x + 26, p.y - 34, w, 22);
-    ctx.fillStyle = '#BFE3FF';
-    ctx.fillText(label, p.x + 33, p.y - 23);
-    ctx.globalAlpha = 1;
+    // Keep the tail to a fixed length so a fast swoop leaves a short streak, not a line across the screen.
+    let len = 0;
+    for (let i = this.ghostTrail.length - 1; i > 0; i--) {
+      const a = this.ghostTrail[i]!;
+      const b = this.ghostTrail[i - 1]!;
+      len += Math.hypot(a.x - b.x, a.y - b.y);
+      if (len > 120) {
+        this.ghostTrail.splice(0, i - 1);
+        break;
+      }
+    }
+    this.cast.wisp(p, this.ghostTrail, this.time, held, initials);
   }
 
   // ── effects ──────────────────────────────────────────────

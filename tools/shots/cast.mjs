@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+const [base = 'http://localhost:5173/', out = '/tmp/cast.png'] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/tmp/chromium', args: ['--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
+const errs = [];
+p.on('pageerror', (e) => errs.push(String(e)));
+await p.goto(`${base}tools/cast/index.html?t=0.4`);
+await p.waitForTimeout(1500);
+await p.evaluate(() => document.fonts.ready.then(() => window.draw(0.4)));
+await p.screenshot({ path: out });
+console.log(JSON.stringify({ errs }));
+await b.close();

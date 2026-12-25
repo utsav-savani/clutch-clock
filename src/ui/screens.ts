@@ -5,9 +5,9 @@ import { cycleLetter, INITIALS_ALPHABET } from '../domain/initials';
 import { $, fmtClock, h, setText } from './dom';
 
 export const DRILL_INFO: Record<DrillKind, { n: string; name: string; how: string; skill: string }> = {
-  flick: { n: '01', name: 'Flick', how: 'Click each target before its ring runs out. Faster flicks score more.', skill: 'Trains: flick shots, snap and stop' },
-  track: { n: '02', name: 'Track', how: 'Hold the mouse button and keep your crosshair on the moving target.', skill: 'Trains: smooth tracking' },
-  hold: { n: '03', name: 'Hold the angle', how: 'Targets peek from cover. Wait for the peek, then click. Early clicks cost you.', skill: 'Trains: pre-aim and reaction time' },
+  flick: { n: '01', name: 'Flick', how: 'Storm imps pop up. Click each one before its ring runs out. Faster flicks score more.', skill: 'Trains: flick shots, snap and stop' },
+  track: { n: '02', name: 'Track', how: 'Hold the mouse button and stay on the swift as it dives and turns.', skill: 'Trains: smooth tracking' },
+  hold: { n: '03', name: 'Hold the angle', how: 'Raiders lean out from cover. Wait for the peek, then click. Early clicks cost you.', skill: 'Trains: pre-aim and reaction time' },
 };
 
 // ── attract ───────────────────────────────────────────────
@@ -76,7 +76,7 @@ export class AttractScreen {
 
 // ── intro ─────────────────────────────────────────────────
 export function introScreen(): HTMLElement {
-  return h('section.screen.intro', { 'data-testid': 'intro' }, h('div.hint', {}, 'Click the target', h('small', {}, 'That is the whole tutorial')));
+  return h('section.screen.intro', { 'data-testid': 'intro' }, h('div.hint', {}, 'Click the cloud', h('small', {}, 'That is the whole tutorial')));
 }
 
 // ── brief ─────────────────────────────────────────────────

@@ -129,7 +129,9 @@ function send(ev: MachineEvent): void {
 app.addEventListener('pointermove', (e) => {
   const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
   const last = evs.length ? evs[evs.length - 1]! : e;
-  send({ type: 'move', pos: toArena(last) });
+  const pos = toArena(last);
+  send({ type: 'move', pos });
+  arena.setPointer(pos);
   sky.parallax = { x: (e.clientX / innerWidth - 0.5) * 2, y: (e.clientY / innerHeight - 0.5) * 2 };
 });
 app.addEventListener('pointerdown', (e) => {
