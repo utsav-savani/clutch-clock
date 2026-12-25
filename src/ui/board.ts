@@ -132,7 +132,7 @@ resize();
 let last = performance.now();
 let lastDay = boards.todayKey();
 function frame(now: number): void {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   sky.setMood(0.2, 0.15);
   sky.render(now / 1000, dt);

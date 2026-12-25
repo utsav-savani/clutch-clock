@@ -90,10 +90,12 @@ export class Sky {
   render(timeS: number, dtS: number): void {
     const gl = this.gl;
     if (!gl || !this.prog) return;
-    const k = 1 - Math.exp(-dtS * 3);
-    this.mood += (this.moodTarget - this.mood) * k;
-    this.warm += (this.warmTarget - this.warm) * k;
-    this.flash *= Math.exp(-dtS * 9);
+    const dt = Number.isFinite(dtS) ? Math.min(0.1, Math.max(0, dtS)) : 0;
+    const k = 1 - Math.exp(-dt * 3);
+    const c01 = (x: number) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
+    this.mood = c01(this.mood + (this.moodTarget - this.mood) * k);
+    this.warm = c01(this.warm + (this.warmTarget - this.warm) * k);
+    this.flash = c01(this.flash * Math.exp(-dt * 9));
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.u.uRes!, this.canvas.width, this.canvas.height);
     gl.uniform1f(this.u.uTime!, timeS);
