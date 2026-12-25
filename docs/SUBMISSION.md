@@ -11,6 +11,7 @@ Category: **Category 3: Event Mini Game.**
 Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. One session is three 30-second drills, then a results screen, about two minutes in total, so the line keeps moving.
 
 - **A cast of original characters:** Zap the storm imp (Flick), Swift the bird-drone (Track), helmeted Raiders who lean out from cover (Hold the Angle), Nimbus the friendly first target, and Wisp, the ghost of today's #1. They blink, watch your mouse and react to their timers, and each body sits inside its hit area.
+- **Skins the whole booth unlocks together:** five complete looks (Clear Sky, Sunset Storm, Neon Night, Ink Sketch, Cloudbreaker Gold). Each opens for every player once anyone reaches that tier's score today, so one great run rewards the whole line.
 - **Flick:** snap to storm imps before their ring runs out. Every click is measured against the flick direction, so the game knows whether you overshoot or stop short.
 - **Track:** hold the button and stay on Swift as it dives and banks. Lag behind the target is measured along its velocity.
 - **Hold the Angle:** Raiders peek from cover after a random delay, and their visor charges red before they fire. Clicking early is a false start, so players learn to pre-aim and react instead of spamming.

@@ -12,5 +12,6 @@ A dated log of what was built, with which tool, and what it saved. This feeds th
 | 2026-12-25 | Playwright e2e suite with a real mouse (full loop, reset between players, offline board, service worker) and an 8-hour soak script | Claude | Found and fixed: idle timer reset between drills; service worker cache misses caused by `Vary` headers |
 | 2026-12-25 | Daily course, run recording and ghost race against today's #1; slow-motion worst-flick replay; live crowd heatmap on the second screen. Tests first (19 new unit tests), then 3 new Playwright tests | Claude | Made flick targets independent of the cursor so a recording replays on the same course |
 | 2026-12-25 | Replaced plain discs and the crosshair ghost with an original cast drawn in code: Zap, Swift, Raider, Nimbus and Wisp the ghost, with blinking, mouse-watching eyes, wing beats, peeks and a smooth ghost swoop | Claude | Bodies baked to sprites once; hit areas unchanged, so all tests still apply |
+| 2026-12-25 | Skins: five looks unlocked for the whole booth by today's best score; rules test-first (5 unit tests), sky shader colours as uniforms, sprites baked per skin, picker on the start screen, 3 Playwright tests | Claude | |
 | | *Open the project in WebStorm, run `.run/All checks`* | WebStorm | |
 | | *Junie tasks (see docs/SUBMISSION.md, "Junie tasks")* | Junie | |

@@ -18,6 +18,8 @@ import { Sky } from './render/sky';
 import { drawMissReplay } from './render/missReplay';
 import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
 import { h } from './dom';
+import { SKINS, newlyUnlocked, resolveSkin } from '../domain/skins';
+import { paletteFor } from './skins/palettes';
 
 const settings = readSettings(location.search, location.origin, location.pathname);
 const cfg = settings.config;
@@ -41,7 +43,8 @@ const controller = new GameController({
 
 // Attract-mode ghost: a bot plays a silent demo run behind the title screen.
 let demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
-let demoBot = new Autoplay({ reactionMs: 260, jitter: 8, seed: 5 });
+// Slow on purpose so people walking past see the characters before they pop.
+let demoBot = new Autoplay({ reactionMs: 520, jitter: 8, seed: 5 });
 
 // ── DOM ───────────────────────────────────────────────────
 const app = $<HTMLElement>(document, '#app');
@@ -75,6 +78,7 @@ const staff = new StaffPanel({
     controller.staffResetBoard();
     attract.setBoard(controller.leaderboard().top(5));
     attract.setGhost(controller.ghostInfo());
+    applySkin();
     toast.show("Today's leaderboard was reset (a copy was archived)");
   },
   hardReset: () => controller.input({ type: 'staffReset' }),
@@ -96,7 +100,47 @@ const staff = new StaffPanel({
 });
 ui.append(attract.el, introScreen(), brief.el, hud.el, results.el, staff.el, perf, toast.el);
 attract.setBoard(controller.leaderboard().top(5));
-    attract.setGhost(controller.ghostInfo());
+attract.setGhost(controller.ghostInfo());
+
+// ── skins ─────────────────────────────────────────────────
+// The booth unlocks skins together from today's best score; the choice is kept on this machine.
+const SKIN_KEY = 'cc:skin';
+let skinChoice: string | null = new URLSearchParams(location.search).get('skin');
+if (!skinChoice) {
+  try {
+    skinChoice = localStorage.getItem(SKIN_KEY);
+  } catch {
+    skinChoice = null;
+  }
+}
+const bestToday = () => controller.leaderboard().top(1)[0]?.score ?? 0;
+let knownBest = bestToday();
+function applySkin(): void {
+  const best = bestToday();
+  knownBest = best;
+  const id = resolveSkin(skinChoice, best);
+  const pal = paletteFor(id);
+  sky.setColors(pal.sky);
+  arena.setPalette(pal);
+  document.documentElement.dataset.skin = id;
+  document.documentElement.style.setProperty('--signal', pal.css.signal);
+  document.documentElement.style.setProperty('--signal-2', pal.css.signal2);
+  attract.setSkins(
+    SKINS.map((k) => ({ ...k, unlocked: best >= k.unlockAt, selected: k.id === id, swatch: paletteFor(k.id).swatch })),
+    (pick) => {
+      skinChoice = pick;
+      try {
+        localStorage.setItem(SKIN_KEY, pick);
+      } catch {
+        /* storage blocked: keep the choice for this session only */
+      }
+      synth.unlock();
+      synth.play('ui');
+      applySkin();
+    },
+  );
+}
+applySkin();
 
 // ── viewport ──────────────────────────────────────────────
 let vp = new Viewport(innerWidth, innerHeight);
@@ -214,11 +258,11 @@ function director(effects: Effect[], audible: boolean): void {
       if (e.to === 'attract') {
         synth.setHum(false);
         attract.setBoard(controller.leaderboard().top(5));
-    attract.setGhost(controller.ghostInfo());
+        attract.setGhost(controller.ghostInfo());
         results.setQr(null);
         arena.fx.clear();
         demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
-        demoBot = new Autoplay({ reactionMs: 260, jitter: 8, seed: (Math.random() * 1000) | 0 });
+        demoBot = new Autoplay({ reactionMs: 520, jitter: 8, seed: (Math.random() * 1000) | 0 });
       }
       if (e.to === 'intro') arena.fx.clear();
     }
@@ -236,6 +280,9 @@ controller.onEffects((effects) => {
     results.setQr(link ? qrSvg(link) : null);
     attract.setBoard(controller.leaderboard().top(5));
     attract.setGhost(controller.ghostInfo());
+    const opened = newlyUnlocked(knownBest, bestToday());
+    applySkin();
+    if (opened.length) toast.show(`New skin for everyone today: ${opened.map((k) => k.name).join(', ')}`);
   }
 });
 
@@ -270,7 +317,7 @@ function stepDemo(dt: number): MachineView {
   director(demo.dispatch({ type: 'tick', dtMs: dt }), false);
   if (demo.phase === 'results') {
     demo.dispatch({ type: 'staffReset' });
-    demoBot = new Autoplay({ reactionMs: 240 + Math.random() * 120, jitter: 8, seed: (Math.random() * 1000) | 0 });
+    demoBot = new Autoplay({ reactionMs: 460 + Math.random() * 160, jitter: 8, seed: (Math.random() * 1000) | 0 });
   }
   return demo.view();
 }

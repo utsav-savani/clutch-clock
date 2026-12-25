@@ -14,13 +14,13 @@
  * the player sees is what they can hit.
  */
 
-const INK = '#07142B';
-const CREAM = '#F4EFE6';
-const SIGNAL = '#FF5A1F';
-const SIGNAL2 = '#FFB020';
+import { paletteFor } from '../skins/palettes';
+import type { CastColors } from '../skins/palettes';
+
 const GOOD = '#36E2A1';
 const BAD = '#FF3B5C';
-const WISP = '#BFE3FF';
+/** The active skin's colours; sprites are baked per skin and cached. */
+let P: CastColors = paletteFor('sky').cast;
 
 /** Sprites are baked for a reference radius of 100 px, with room around for outlines and glow. */
 const REF = 100;
@@ -67,12 +67,12 @@ function bolt(c: Ctx, x: number, y: number, s: number, tilt: number): void {
   c.lineTo(0.02 * s, -0.08 * s);
   c.closePath();
   const g = c.createLinearGradient(0, -0.5 * s, 0, 0.5 * s);
-  g.addColorStop(0, SIGNAL2);
-  g.addColorStop(1, SIGNAL);
+  g.addColorStop(0, P.boltA);
+  g.addColorStop(1, P.boltB);
   c.fillStyle = g;
   c.fill();
   c.lineWidth = 0.07 * s;
-  c.strokeStyle = INK;
+  c.strokeStyle = P.outline;
   c.lineJoin = 'round';
   c.stroke();
   c.restore();
@@ -85,7 +85,7 @@ function cloudBody(c: Ctx, top: string, bottom: string, horns: boolean): void {
   }
   // ink outline under the body
   cloudPath(c, 7);
-  c.fillStyle = INK;
+  c.fillStyle = P.outline;
   c.fill();
   const g = c.createLinearGradient(0, -REF, 0, REF);
   g.addColorStop(0, top);
@@ -122,12 +122,12 @@ function swiftBody(c: Ctx): void {
   c.lineWidth = 14;
   c.lineJoin = 'round';
   hull();
-  c.strokeStyle = INK;
+  c.strokeStyle = P.outline;
   c.stroke();
   const g = c.createLinearGradient(0, -0.6 * REF, 0, 0.6 * REF);
-  g.addColorStop(0, SIGNAL2);
-  g.addColorStop(0.55, SIGNAL);
-  g.addColorStop(1, '#C2380C');
+  g.addColorStop(0, P.swiftA);
+  g.addColorStop(0.55, P.swiftB);
+  g.addColorStop(1, P.swiftC);
   hull();
   c.fillStyle = g;
   c.fill();
@@ -135,7 +135,7 @@ function swiftBody(c: Ctx): void {
   c.save();
   hull();
   c.clip();
-  c.fillStyle = CREAM;
+  c.fillStyle = P.belly;
   c.beginPath();
   c.ellipse(-0.05 * REF, 0.42 * REF, 0.85 * REF, 0.22 * REF, 0, 0, Math.PI * 2);
   c.fill();
@@ -147,7 +147,7 @@ function swiftBody(c: Ctx): void {
   // visor
   c.beginPath();
   c.ellipse(0.45 * REF, -0.12 * REF, 0.28 * REF, 0.2 * REF, 0.15, 0, Math.PI * 2);
-  c.fillStyle = INK;
+  c.fillStyle = P.dark;
   c.fill();
   c.restore();
 }
@@ -160,23 +160,23 @@ function raiderBody(c: Ctx): void {
   c.bezierCurveTo(-1.2 * REF, 0.75 * REF, -0.7 * REF, 0.62 * REF, 0, 0.62 * REF);
   c.bezierCurveTo(0.7 * REF, 0.62 * REF, 1.2 * REF, 0.75 * REF, 1.25 * REF, 1.45 * REF);
   c.closePath();
-  c.fillStyle = INK;
+  c.fillStyle = P.helmetB;
   c.fill();
   c.lineWidth = 6;
   c.strokeStyle = 'rgba(244,239,230,0.6)';
   c.stroke();
   // shoulder stripe
-  c.fillStyle = SIGNAL;
+  c.fillStyle = P.visor;
   c.fillRect(-1.05 * REF, 1.0 * REF, 0.4 * REF, 0.09 * REF);
   c.fillRect(0.65 * REF, 1.0 * REF, 0.4 * REF, 0.09 * REF);
   // helmet
   c.beginPath();
   c.arc(0, 0, 0.92 * REF + 7, 0, Math.PI * 2);
-  c.fillStyle = INK;
+  c.fillStyle = P.outline;
   c.fill();
   const g = c.createRadialGradient(-0.35 * REF, -0.45 * REF, 0.1 * REF, 0, 0, 0.95 * REF);
-  g.addColorStop(0, '#3C5C9A');
-  g.addColorStop(1, '#14264A');
+  g.addColorStop(0, P.helmetA);
+  g.addColorStop(1, P.helmetB);
   c.beginPath();
   c.arc(0, 0, 0.92 * REF, 0, Math.PI * 2);
   c.fillStyle = g;
@@ -188,7 +188,7 @@ function raiderBody(c: Ctx): void {
   c.lineTo(0.06 * REF, -0.2 * REF);
   c.lineTo(-0.06 * REF, -0.2 * REF);
   c.closePath();
-  c.fillStyle = SIGNAL;
+  c.fillStyle = P.visor;
   c.fill();
   // jaw vents
   c.fillStyle = 'rgba(244,239,230,0.35)';
@@ -200,17 +200,20 @@ function raiderBody(c: Ctx): void {
   c.fill();
 }
 
-let sprites: { zap: HTMLCanvasElement; nimbus: HTMLCanvasElement; swift: HTMLCanvasElement; raider: HTMLCanvasElement } | null = null;
-function getSprites() {
-  if (!sprites) {
-    sprites = {
-      zap: bake((c) => cloudBody(c, '#FFFFFF', '#AEB9E8', true)),
-      nimbus: bake((c) => cloudBody(c, '#FFFFFF', '#D6E6FF', false)),
+type Sprites = { zap: HTMLCanvasElement; nimbus: HTMLCanvasElement; swift: HTMLCanvasElement; raider: HTMLCanvasElement };
+const spriteCache = new Map<CastColors, Sprites>();
+function getSprites(): Sprites {
+  let sp = spriteCache.get(P);
+  if (!sp) {
+    sp = {
+      zap: bake((c) => cloudBody(c, P.impTop, P.impBottom, true)),
+      nimbus: bake((c) => cloudBody(c, P.nimbusTop, P.nimbusBottom, false)),
       swift: bake(swiftBody),
       raider: bake(raiderBody),
     };
+    spriteCache.set(P, sp);
   }
-  return sprites;
+  return sp;
 }
 
 function blit(ctx: Ctx, img: HTMLCanvasElement, x: number, y: number, r: number, sx = 1, sy = 1, rot = 0): void {
@@ -220,6 +223,10 @@ function blit(ctx: Ctx, img: HTMLCanvasElement, x: number, y: number, r: number,
   ctx.translate(x, y);
   if (rot) ctx.rotate(rot);
   ctx.scale(k * sx, k * sy);
+  if (P.glow) {
+    ctx.shadowColor = P.outline;
+    ctx.shadowBlur = 22;
+  }
   ctx.drawImage(img, -half, -half);
   ctx.restore();
 }
@@ -250,6 +257,12 @@ export class Cast {
     getSprites();
   }
 
+  /** Switch every character to a skin's colours (sprites are baked once per skin). */
+  setColors(c: CastColors): void {
+    P = c;
+    getSprites();
+  }
+
   private gaze(x: number, y: number, max: number): Look {
     const p = this.pointer;
     if (!p) return { x: 0, y: 0 };
@@ -265,7 +278,7 @@ export class Cast {
     const h = ry * (1 - blink * 0.92);
     ctx.beginPath();
     ctx.ellipse(x, y, rx, Math.max(0.5, h), 0, 0, Math.PI * 2);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = P.feature;
     ctx.fill();
     ctx.beginPath();
     ctx.ellipse(x, y, rx * 0.8, Math.max(0.3, h * 0.8), 0, 0, Math.PI * 2);
@@ -299,12 +312,12 @@ export class Cast {
     const k = r / REF;
     const look = this.gaze(cx, cy, 1);
     const blink = this.reducedMotion ? 0 : blinkAmount(time, id);
-    const white = panic > 0.5 ? '#FFD6DC' : '#FFFFFF';
-    const pupil = panic > 0.5 ? BAD : INK;
+    const white = panic > 0.5 ? '#FFD6DC' : P.eyeWhite;
+    const pupil = panic > 0.5 ? BAD : P.dark;
     this.eye(cx - 26 * k, cy - 2 * k, 15 * k, 17 * k, look, blink, white, pupil);
     this.eye(cx + 26 * k, cy - 2 * k, 15 * k, 17 * k, look, blink, white, pupil);
     // angry brows
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = P.feature;
     ctx.lineCap = 'round';
     ctx.lineWidth = 7 * k;
     const lift = panic * 4 * k;
@@ -340,7 +353,7 @@ export class Cast {
     blit(ctx, s.nimbus, x, cy, r, sq, 1 / sq);
     const k = r / REF;
     // happy closed eyes ^ ^
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = P.feature;
     ctx.lineCap = 'round';
     ctx.lineWidth = 8 * k;
     for (const dx of [-26, 26]) {
@@ -378,7 +391,7 @@ export class Cast {
     ctx.rotate(ang);
     if (flip) ctx.scale(1, -1);
     // far wing (behind body)
-    this.wing(-10 * k, -18 * k, k, beat, 0.7, '#C2380C');
+    this.wing(-10 * k, -18 * k, k, beat, 0.7, P.swiftC);
     ctx.restore();
     // body
     blit(ctx, s.swift, x, y, r, 1, flip ? -1 : 1, ang);
@@ -387,7 +400,7 @@ export class Cast {
     ctx.rotate(ang);
     if (flip) ctx.scale(1, -1);
     // visor glint and eye
-    ctx.fillStyle = engaged ? GOOD : SIGNAL2;
+    ctx.fillStyle = engaged ? GOOD : P.boltA;
     ctx.beginPath();
     ctx.ellipse(52 * k, -14 * k, 9 * k, 8 * k, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -396,7 +409,7 @@ export class Cast {
     ctx.arc(56 * k, -17 * k, 3 * k, 0, Math.PI * 2);
     ctx.fill();
     // tail streamers
-    ctx.strokeStyle = engaged ? GOOD : CREAM;
+    ctx.strokeStyle = engaged ? GOOD : P.line;
     ctx.lineCap = 'round';
     ctx.lineWidth = 6 * k;
     for (const off of [-14, 14]) {
@@ -407,7 +420,7 @@ export class Cast {
       ctx.stroke();
     }
     // near wing (in front)
-    this.wing(-6 * k, -2 * k, k, beat, 1, SIGNAL2);
+    this.wing(-6 * k, -2 * k, k, beat, 1, P.swiftA);
     ctx.restore();
   }
 
@@ -425,7 +438,7 @@ export class Cast {
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.lineWidth = 5 * k;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = P.outline;
     ctx.lineJoin = 'round';
     ctx.stroke();
     // feather lines
@@ -462,10 +475,10 @@ export class Cast {
     ctx.lineTo(66 * k, 16 * k);
     ctx.quadraticCurveTo(0, 2 * k, -66 * k, 16 * k);
     ctx.closePath();
-    ctx.fillStyle = INK;
+    ctx.fillStyle = P.dark;
     ctx.fill();
     ctx.globalAlpha = 0.85 + flash * 0.15;
-    ctx.fillStyle = charge > 0.05 ? (flash > 0.5 ? BAD : SIGNAL) : SIGNAL;
+    ctx.fillStyle = charge > 0.05 && flash > 0.5 ? BAD : P.visor;
     ctx.beginPath();
     ctx.moveTo(-62 * k, -10 * k);
     ctx.quadraticCurveTo(0, -28 * k, 62 * k, -10 * k);
@@ -508,12 +521,12 @@ export class Cast {
     const bx = cur.x;
     const by = cur.y + bob;
     const lean = Math.max(-0.35, Math.min(0.35, vx / 60));
-    const glow = held ? SIGNAL2 : '#EAF7FF';
+    const glow = held ? P.boltA : '#EAF7FF';
 
     // tail: a tapering ribbon along the body's own recent path
     if (n > 3 && sp > 1) {
       ctx.globalAlpha = 0.35;
-      ctx.fillStyle = WISP;
+      ctx.fillStyle = P.ghost;
       ctx.beginPath();
       for (let pass = 0; pass < 2; pass++) {
         const sign = pass === 0 ? 1 : -1;
@@ -541,7 +554,7 @@ export class Cast {
 
     // soft aura
     ctx.globalAlpha = 0.09;
-    ctx.fillStyle = WISP;
+    ctx.fillStyle = P.ghost;
     ctx.beginPath();
     ctx.arc(bx, by + R * 0.3, R * 2, 0, Math.PI * 2);
     ctx.fill();
@@ -564,7 +577,7 @@ export class Cast {
     }
     ctx.closePath();
     ctx.globalAlpha = 0.82;
-    ctx.fillStyle = WISP;
+    ctx.fillStyle = P.ghost;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = 2.5;
@@ -572,7 +585,7 @@ export class Cast {
     ctx.stroke();
     // shading on the far side
     ctx.globalAlpha = 0.18;
-    ctx.fillStyle = '#5E86C8';
+    ctx.fillStyle = P.dark;
     ctx.beginPath();
     ctx.ellipse(R * 0.45, R * 0.6, R * 0.4, R * 0.9, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -581,7 +594,7 @@ export class Cast {
     const ad = Math.hypot(p.x - bx, p.y - by) || 1;
     const ex = ((p.x - bx) / ad) * 3;
     const ey = ((p.y - by) / ad) * 3;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = P.dark;
     for (const sx of [-9, 9]) {
       ctx.beginPath();
       ctx.ellipse(sx, -2, 5.5, 8, 0, 0, Math.PI * 2);
@@ -593,7 +606,7 @@ export class Cast {
       ctx.arc(sx + ex, -2 + ey, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = INK;
+    ctx.fillStyle = P.dark;
     ctx.beginPath();
     ctx.ellipse(1, 13, 3.5, held ? 5 : 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -604,7 +617,7 @@ export class Cast {
     const sy0 = by + R * 0.55;
     const reach = Math.hypot(p.x - sx0, p.y - sy0);
     ctx.globalAlpha = reach < 110 ? 0.82 : 0;
-    ctx.strokeStyle = WISP;
+    ctx.strokeStyle = P.ghost;
     ctx.lineCap = 'round';
     ctx.lineWidth = 9;
     ctx.beginPath();
@@ -641,7 +654,7 @@ export class Cast {
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = 'rgba(7,20,43,0.82)';
     ctx.fillRect(bx - w / 2, ty - 11, w, 22);
-    ctx.fillStyle = WISP;
+    ctx.fillStyle = P.ghost;
     ctx.fillText(label, bx, ty + 1);
     ctx.globalAlpha = 1;
   }

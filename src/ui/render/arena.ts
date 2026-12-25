@@ -4,6 +4,7 @@ import type { HoldConfig } from '../../domain/config';
 import type { TargetView } from '../../domain/drills/types';
 import type { MachineView } from '../../domain/machine';
 import { Cast } from './characters';
+import type { Palette } from '../skins/palettes';
 import { Particles } from './particles';
 
 const C = {
@@ -43,6 +44,15 @@ export class ArenaRenderer {
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d', { alpha: true })!;
     this.cast = new Cast(this.ctx);
+  }
+
+  /** Colour for rings, timers, ticks and trails drawn over the sky. */
+  private line = C.cream;
+
+  /** Switch the arena and every character to a skin. */
+  setPalette(p: Palette): void {
+    this.line = p.cast.line;
+    this.cast.setColors(p.cast);
   }
 
   /** Where the player's pointer is (arena units), so characters can look at it. */
@@ -121,7 +131,7 @@ export class ArenaRenderer {
     const left = t.lifeMs ? 1 - t.ageMs / t.lifeMs : 1;
     // life arc
     ctx.lineWidth = 4;
-    ctx.strokeStyle = left < 0.3 ? C.bad : C.cream;
+    ctx.strokeStyle = left < 0.3 ? C.bad : this.line;
     ctx.globalAlpha = 0.9;
     ctx.beginPath();
     ctx.arc(t.pos.x, t.pos.y, t.r + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
@@ -142,7 +152,7 @@ export class ArenaRenderer {
       const b = this.trail[i]!;
       const f = i / this.trail.length;
       ctx.globalAlpha = f * 0.35;
-      ctx.strokeStyle = t.engaged ? C.good : C.cream;
+      ctx.strokeStyle = t.engaged ? C.good : this.line;
       ctx.lineWidth = 4 + f * 10;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -157,7 +167,7 @@ export class ArenaRenderer {
       ctx.fillStyle = 'rgba(54, 226, 161, 0.18)';
       ctx.fill();
       this.ticks(t.pos.x, t.pos.y, t.r + 10, this.time * 3, C.good, 14);
-    } else this.ticks(t.pos.x, t.pos.y, t.r + 8, Math.PI / 4, 'rgba(244,239,230,0.7)', 8);
+    } else this.ticks(t.pos.x, t.pos.y, t.r + 8, Math.PI / 4, this.line, 8);
     const vel = t.vel ?? this.trailVel();
     this.cast.swift(t.pos.x, t.pos.y, t.r, this.time, vel, !!t.engaged);
   }
@@ -185,10 +195,12 @@ export class ArenaRenderer {
     for (const a of this.holdAngles) {
       ctx.setLineDash([6, 8]);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(244,239,230,0.35)';
+      ctx.strokeStyle = this.line;
+      ctx.globalAlpha = 0.4;
       ctx.beginPath();
       ctx.arc(a.x, a.y, 44, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.setLineDash([]);
     }
     void v;
@@ -265,13 +277,13 @@ export class ArenaRenderer {
       const ph = (s * 0.8 + i / 3) % 1;
       ctx.globalAlpha = (1 - ph) * 0.5;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = C.cream;
+      ctx.strokeStyle = this.line;
       ctx.beginPath();
       ctx.arc(t.pos.x, t.pos.y, t.r + ph * 160, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    this.ticks(t.pos.x, t.pos.y, t.r + 14, s * 0.8, C.cream, 16);
+    this.ticks(t.pos.x, t.pos.y, t.r + 14, s * 0.8, this.line, 16);
     this.cast.nimbus(t.pos.x, t.pos.y, t.r, s);
   }
 

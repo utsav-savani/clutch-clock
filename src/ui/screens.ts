@@ -4,6 +4,16 @@ import type { DrillKind } from '../domain/results';
 import { cycleLetter, INITIALS_ALPHABET } from '../domain/initials';
 import { $, fmtClock, h, setText } from './dom';
 
+export interface SkinChoice {
+  id: string;
+  name: string;
+  blurb: string;
+  unlockAt: number;
+  unlocked: boolean;
+  selected: boolean;
+  swatch: readonly [string, string, string];
+}
+
 export const DRILL_INFO: Record<DrillKind, { n: string; name: string; how: string; skill: string }> = {
   flick: { n: '01', name: 'Flick', how: 'Storm imps pop up. Click each one before its ring runs out. Faster flicks score more.', skill: 'Trains: flick shots, snap and stop' },
   track: { n: '02', name: 'Track', how: 'Hold the mouse button and stay on the swift as it dives and turns.', skill: 'Trains: smooth tracking' },
@@ -18,6 +28,7 @@ export class AttractScreen {
   private readonly demo: HTMLElement;
   private readonly demoLabel: HTMLElement;
   private readonly ghostLine = h('div.ghostline', { 'data-testid': 'ghost-line' });
+  private readonly skins = h('div.skins', { 'data-testid': 'skins' });
 
   constructor() {
     this.list = h<'ol'>('ol.board', { 'data-testid': 'attract-board' });
@@ -35,12 +46,46 @@ export class AttractScreen {
         h('h1.title', { 'aria-label': 'Clutch Clock' }, h('span', {}, 'Clutch'), h('span', { 'data-text': 'Clock' }, 'Clock')),
         h('p.pitch', {}, 'The aim trainer that tells you ', h('em', {}, 'how'), ' you miss.'),
         h('div.cta.chamfer', { 'data-testid': 'cta' }, h('i'), 'Click anywhere to play'),
+        this.skins,
       ),
       h('div.side', {}, this.demo, h('aside.today.chamfer', {}, h('div.today-head', {}, h('h2', {}, "Today's top 5"), h('div.label', {}, 'Saved on this machine · no Wi-Fi')), this.ghostLine, this.list)),
       h(
         'div.ticker',
         {},
         h('div', {}, '✦ FLICK ✦ TRACK ✦ HOLD THE ANGLE ✦ WORKS OFFLINE ✦ SCAN YOUR STATS CARD ✦ ONE TIP THAT MAKES YOU BETTER '.repeat(4)),
+      ),
+    );
+  }
+
+  /**
+   * Skin picker. Locked skins say what today's booth needs to score to open them.
+   * Buttons never start a run (the game ignores presses that land on a button).
+   */
+  setSkins(items: readonly SkinChoice[], onPick: (id: string) => void): void {
+    this.skins.replaceChildren(
+      h('div.skins-head', {}, h('span.label', {}, 'Skins'), h('span.label.dim', {}, 'The whole booth unlocks them together')),
+      h(
+        'div.skins-row',
+        {},
+        ...items.map((s) => {
+          const b = h(
+            'button.skin',
+            {
+              'data-testid': `skin-${s.id}`,
+              'aria-pressed': s.selected ? 'true' : 'false',
+              disabled: !s.unlocked,
+              title: s.unlocked ? s.blurb : `Unlocks when someone scores ${s.unlockAt} today`,
+            },
+            h('span.sw', { style: `--a:${s.swatch[0]};--b:${s.swatch[1]};--c:${s.swatch[2]}` }),
+            h('b', {}, s.name),
+            h('small', {}, s.unlocked ? (s.selected ? 'Selected' : 'Tap to wear') : `Unlocks at ${s.unlockAt}`),
+          );
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (s.unlocked) onPick(s.id);
+          });
+          return b;
+        }),
       ),
     );
   }

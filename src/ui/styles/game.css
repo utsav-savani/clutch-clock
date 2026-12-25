@@ -108,7 +108,7 @@ body[data-phase='intro'] .intro {
 }
 .title {
   margin: 0;
-  font: 900 13.5em/0.78 var(--display);
+  font: 900 12em/0.78 var(--display);
   letter-spacing: -0.01em;
   text-transform: uppercase;
   display: flex;
@@ -890,4 +890,111 @@ body[data-phase='attract'] #arena {
   margin: -0.2em 0 0.6em;
   font: 700 0.95em/1.3 var(--mono);
   color: #bfe3ff;
+}
+
+/* ── skins picker (attract) ─────────────────────────────── */
+.skins {
+  margin-top: 1.6em;
+  font-size: 0.82em;
+}
+.skins-head {
+  display: flex;
+  gap: 1.2em;
+  align-items: baseline;
+  margin-bottom: 0.7em;
+}
+.skins-head .dim {
+  opacity: 0.6;
+}
+.skins-row {
+  display: flex;
+  gap: 0.55em;
+  flex-wrap: nowrap;
+}
+.skin {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 2.2em auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.7em;
+  align-items: center;
+  padding: 0.55em 0.8em 0.55em 0.55em;
+  white-space: nowrap;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(8px);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition:
+    transform 0.25s var(--ease-out),
+    border-color 0.25s,
+    background 0.25s;
+}
+.skin:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: var(--cream);
+}
+.skin[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--ink);
+  border-color: var(--cream);
+}
+.skin:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.skin:disabled .sw {
+  filter: grayscale(1) brightness(0.7);
+}
+.skin .sw {
+  grid-row: 1 / span 2;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: conic-gradient(var(--a) 0 33%, var(--b) 0 66%, var(--c) 0);
+  box-shadow:
+    0 0 0 2px rgba(7, 20, 43, 0.6),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.skin[aria-pressed='true'] .sw {
+  animation: swSpin 6s linear infinite;
+}
+@keyframes swSpin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.skin b {
+  font: 900 1.15em/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.skin small {
+  font: 700 0.72em/1.3 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+/* Ink Sketch is a light paper sky: text that sits straight on the sky turns to ink. */
+[data-skin='ink'] .hud .clock {
+  color: #1a1a1a;
+  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.7);
+}
+[data-skin='ink'] .hud .clock.hot {
+  color: var(--signal);
+}
+[data-skin='ink'] .hud .seg span,
+[data-skin='ink'] .intro .hint {
+  color: #1a1a1a;
+  text-shadow: none;
+}
+[data-skin='ink'] .hud .seg {
+  background: rgba(26, 26, 26, 0.16);
+}
+[data-skin='ink'] .hud .seg i {
+  background: #1a1a1a;
+}
+[data-skin='ink'] .hud .seg.on i {
+  background: var(--signal);
 }

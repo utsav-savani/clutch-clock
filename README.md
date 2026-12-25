@@ -14,6 +14,8 @@ Characters blink and watch your mouse. Each one's body fits inside its hit area,
 
 ![The cast](docs/screens/cast.png)
 
+**Skins the whole booth unlocks together.** Five complete looks (Clear Sky, Sunset Storm, Neon Night, Ink Sketch, Cloudbreaker Gold) restyle the sky, every character and the HUD. Each opens for everyone once anyone at the booth reaches that tier's score today, so a strong run gives the next people in line something new to wear. Players pick one on the start screen.
+
 Three things that make it more than a reaction test:
 - **Race today's #1 ghost.** Everyone plays the same daily course, so the #1 run is recorded and replayed as a ghost cursor you race live, with a lead/behind chip on the HUD.
 - **"How you missed" replay.** Results replay your worst flick in slow motion: your mouse path, the ideal line, and whether you stopped short or overshot, in pixels.
@@ -82,6 +84,7 @@ tools/soak/ Long-running bot that plays back-to-back runs and logs frame time + 
 
 - **Deterministic core.** `GameMachine` receives `tick`, `move`, `down`, `up` events and returns `Effect`s (`phase`, `fx`, `saveEntry`…). Given a seed, a run replays exactly. Input events are applied at their real timestamps, so reaction times are not rounded to frames.
 - **Same course for everyone.** `dailySeed(day)` seeds each drill separately and flick targets chain from the previous target, not the cursor, so a recorded run (`replay.ts`, thinned to one move per 16 ms) replays exactly against the next player. `GhostRunner` feeds the recording through a second copy of the drills in lockstep with the live run.
+- **Skins.** `domain/skins.ts` holds the unlock rules (pure and tested); `ui/skins/palettes.ts` holds the colours. The sky shader takes its colours as uniforms and fades between skins; character sprites are baked once per skin.
 - **Worst-flick replay.** `missReplay.ts` picks the flick with the biggest error and returns the mouse path relative to the target's spawn, split into along-the-flick and sideways error; the results screen draws it at 0.25× speed.
 - **Diagnosis, not just a score.** For every flick we record where the first click landed relative to the flick direction (overshoot vs. stop short), tracking lag along the target's velocity, and false starts on peeks. `diagnose()` picks the weakest drill and the most specific reason, then shows one sentence.
 - **Offline leaderboard.** One storage key per local day (rolls at midnight by itself), corrupt data is set aside instead of crashing, and the oldest days are pruned if storage fills. The second monitor listens on a `BroadcastChannel`.
