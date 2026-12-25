@@ -1,0 +1,33 @@
+{
+  "name": "clutch-clock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A 90-second booth aim trainer that diagnoses how you miss and hands you a stats card. Built for Cloud9 x JetBrains Sky's The Limit 2026, Category 3.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "e2e": "playwright test",
+    "soak": "node tools/soak/run-soak.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/big-shoulders-display": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "uqr": "^0.1.3"
+  }
+}
