@@ -29,6 +29,7 @@ export class AttractScreen {
   private readonly demoLabel: HTMLElement;
   private readonly ghostLine = h('div.ghostline', { 'data-testid': 'ghost-line' });
   private readonly skins = h('div.skins', { 'data-testid': 'skins' });
+  private readonly pro = h('div.procard.chamfer', { 'data-testid': 'pro-card', hidden: true });
 
   constructor() {
     this.list = h<'ol'>('ol.board', { 'data-testid': 'attract-board' });
@@ -48,7 +49,7 @@ export class AttractScreen {
         h('div.cta.chamfer', { 'data-testid': 'cta' }, h('i'), 'Click anywhere to play'),
         this.skins,
       ),
-      h('div.side', {}, this.demo, h('aside.today.chamfer', {}, h('div.today-head', {}, h('h2', {}, "Today's top 5"), h('div.label', {}, 'Saved on this machine · no Wi-Fi')), this.ghostLine, this.list)),
+      h('div.side', {}, this.demo, h('aside.today.chamfer', {}, h('div.today-head', {}, h('h2', {}, "Today's top 5"), h('div.label', {}, 'Saved on this machine · no Wi-Fi')), this.ghostLine, this.list), this.pro),
       h(
         'div.ticker',
         {},
@@ -87,6 +88,21 @@ export class AttractScreen {
           return b;
         }),
       ),
+    );
+  }
+
+  /** Today's real pro clutch, from official match data, with a button to play it. */
+  setProClutch(info: { who: string; context: string } | null, onPlay: () => void): void {
+    this.pro.hidden = !info;
+    if (!info) return;
+    const play = h('button.btn.pro-play', { 'data-testid': 'pro-play' }, 'Play it');
+    play.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onPlay();
+    });
+    this.pro.replaceChildren(
+      h('div.pro-text', {}, h('span.label', {}, 'Real Clutch · from real pro match data'), h('b', {}, `Can you match ${info.who}?`), h('small', {}, info.context)),
+      play,
     );
   }
 

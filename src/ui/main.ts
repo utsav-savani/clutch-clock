@@ -20,6 +20,10 @@ import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel
 import { h } from './dom';
 import { SKINS, newlyUnlocked, resolveSkin } from '../domain/skins';
 import { paletteFor } from './skins/palettes';
+import { PRO_CLUTCHES } from '../app/proClutches';
+import { REAL_CLUTCH_DEFAULTS, RealClutchRun, pickClutch } from '../domain/realClutch';
+import type { ProClutch, RealClutchEvent } from '../domain/realClutch';
+import { RealClutchScreen, clutchContext } from './realClutchScreen';
 
 const settings = readSettings(location.search, location.origin, location.pathname);
 const cfg = settings.config;
@@ -142,6 +146,65 @@ function applySkin(): void {
 }
 applySkin();
 
+// ── Real Clutch (only when this build has the pro rounds) ──
+let rc: { run: RealClutchRun; doneAt: number | null } | null = null;
+let rcOffset = 0;
+const RC_IDLE_MS = 20000;
+const todayClutch = (): ProClutch | null => pickClutch(PRO_CLUTCHES, controller.leaderboard().day, rcOffset);
+const rcScreen = new RealClutchScreen({
+  again: () => {
+    if (rc) startRc(rc.run.clutch);
+  },
+  another: () => {
+    rcOffset++;
+    const c = todayClutch();
+    if (c) startRc(c);
+  },
+  back: () => endRc(),
+});
+ui.append(rcScreen.el);
+function refreshProCard(): void {
+  const c = todayClutch();
+  attract.setProClutch(c ? { who: `${c.player}'s 1v${c.vs}`, context: clutchContext(c) } : null, () => {
+    const pick = todayClutch();
+    if (pick) startRc(pick);
+  });
+}
+function startRc(c: ProClutch): void {
+  synth.unlock();
+  synth.play('brief');
+  arena.fx.clear();
+  rc = { run: new RealClutchRun(c, REAL_CLUTCH_DEFAULTS), doneAt: null };
+  rcScreen.setClutch(c);
+}
+function endRc(): void {
+  synth.play('ui');
+  rc = null;
+  arena.fx.clear();
+  refreshProCard();
+}
+function rcEffects(evs: RealClutchEvent[], now: number): void {
+  if (!rc) return;
+  for (const ev of evs) {
+    if (ev.type === 'appear') synth.play('peek', pan(ev.pos.x));
+    else if (ev.type === 'kill') {
+      const fast = ev.deltaMs <= 0;
+      synth.play(fast ? 'perfect' : 'hit', pan(ev.pos.x));
+      arena.fx.burst(ev.pos.x, ev.pos.y, 18, fast ? COLORS.signal2 : COLORS.cream);
+      arena.fx.ring(ev.pos.x, ev.pos.y, 30, 120, COLORS.cream, 0.35, 5);
+      const d = `${fast ? '−' : '+'}${(Math.abs(ev.deltaMs) / 1000).toFixed(2)}s`;
+      arena.fx.popup(ev.pos.x, ev.pos.y - 50, d, fast ? COLORS.good : COLORS.bad, 40);
+      arena.kick(4);
+    } else if (ev.type === 'miss') synth.play('miss', pan(ev.pos.x));
+    else if (ev.type === 'end') {
+      rc.doneAt = now;
+      synth.play(ev.outcome === 'lost' ? 'buzzer' : 'results');
+      rcScreen.showResult(rc.run.clutch, rc.run.result()!);
+    }
+  }
+}
+refreshProCard();
+
 // ── viewport ──────────────────────────────────────────────
 let vp = new Viewport(innerWidth, innerHeight);
 function resize(): void {
@@ -183,6 +246,11 @@ app.addEventListener('pointerdown', (e) => {
   synth.unlock();
   if ((e.target as HTMLElement).closest('button')) return;
   if (staff.open) return;
+  if (rc) {
+    if (rc.doneAt !== null) rc.doneAt = performance.now();
+    rcEffects(rc.run.down(toArena(e)), performance.now());
+    return;
+  }
   catchUp(e);
   app.setPointerCapture?.(e.pointerId);
   send({ type: 'down', pos: toArena(e) });
@@ -339,12 +407,31 @@ function soak(dt: number): void {
   } else for (const ev of soakBot.act(v, dt)) controller.input(ev);
 }
 
+function frameRc(now: number, dt: number): void {
+  if (!rc) return;
+  if (document.body.dataset.phase !== 'realclutch') document.body.dataset.phase = 'realclutch';
+  rcEffects(rc.run.tick(dt), now);
+  if (rc && rc.doneAt !== null && now - rc.doneAt > RC_IDLE_MS) endRc();
+  if (!rc) return;
+  const view = rc.run.view();
+  rcScreen.update(view);
+  sky.setMood(view.phase === 'live' ? 1 : 0.6, view.phase === 'done' ? 0.6 : 0);
+  sky.render(now / 1000, dt / 1000);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  arena.renderClutch(view, vp, dpr, dt / 1000, REAL_CLUTCH_DEFAULTS.graceMs);
+}
+
 function frame(now: number): void {
   const dt = Math.min(100, Math.max(0, now - lastFrame));
   lastFrame = now;
   soak(dt);
   controller.step(dt);
   const v = controller.view();
+  if (rc) {
+    frameRc(now, dt);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (document.body.dataset.phase !== v.phase) document.body.dataset.phase = v.phase;
 
   let drawView = v;
@@ -407,6 +494,8 @@ if (settings.test) {
     board: () => controller.leaderboard().top(10),
     frameTimes: () => Array.from(frameTimes),
     demo: () => demo.view(),
+    realClutch: () => (rc ? { id: rc.run.clutch.id, view: rc.run.view(), result: rc.run.result() } : null),
+    proClutches: () => PRO_CLUTCHES.length,
     soakRuns: () => soakRuns,
   };
 }

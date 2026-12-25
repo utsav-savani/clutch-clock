@@ -3,6 +3,7 @@ import { ARENA } from '../../domain/config';
 import type { HoldConfig } from '../../domain/config';
 import type { TargetView } from '../../domain/drills/types';
 import type { MachineView } from '../../domain/machine';
+import type { RealClutchView } from '../../domain/realClutch';
 import { Cast } from './characters';
 import type { Palette } from '../skins/palettes';
 import { Particles } from './particles';
@@ -104,6 +105,74 @@ export class ArenaRenderer {
       else this.drawIntro(t);
     }
     if (v.phase === 'hold') this.drawCoverFront();
+    this.drawFx();
+    ctx.restore();
+  }
+
+  /**
+   * Real Clutch: raiders rise from low cover where the pro's enemies stood. A ring
+   * around each one runs down to the moment the pro got that kill, then turns red.
+   */
+  renderClutch(v: RealClutchView, vp: Viewport, dpr: number, dt: number, graceMs: number): void {
+    const ctx = this.ctx;
+    this.time += dt;
+    this.dt = dt;
+    this.fx.step(dt);
+    this.shake *= Math.exp(-dt * 14);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const sx = (Math.random() - 0.5) * this.shake;
+    const sy = (Math.random() - 0.5) * this.shake;
+    ctx.save();
+    ctx.setTransform(vp.scale * dpr, 0, 0, vp.scale * dpr, (vp.offsetX + sx) * dpr, (vp.offsetY + sy) * dpr);
+    for (const e of v.enemies) {
+      const x = e.pos.x;
+      const y = e.pos.y;
+      const r = e.r;
+      // cover crate the raider rises from
+      const cw = r * 3.2;
+      const ch = r * 1.3;
+      const top = y + r * 0.55;
+      ctx.globalAlpha = e.state === 'hidden' ? 0.35 : 0.92;
+      ctx.fillStyle = 'rgba(7,20,43,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(x - cw / 2 + 10, top);
+      ctx.lineTo(x + cw / 2, top);
+      ctx.lineTo(x + cw / 2, top + ch - 10);
+      ctx.lineTo(x + cw / 2 - 10, top + ch);
+      ctx.lineTo(x - cw / 2, top + ch);
+      ctx.lineTo(x - cw / 2, top + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = this.line;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha *= 0.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (e.state !== 'up') continue;
+      const k = this.reducedMotion ? 1 : clamp01(e.ageMs / 110);
+      const rise = (1 - (1 - k) ** 3) * r * 1.6;
+      const lean = x < 700 ? 1 : x > 900 ? -1 : 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - cw, top - r * 4, cw * 2, r * 4);
+      ctx.clip();
+      const left = 1 - e.ageMs / (e.proWindowMs + graceMs);
+      this.cast.raider(e.id + 100, x, top - rise + r * 1.05, r, this.time, lean, Math.max(0, left));
+      ctx.restore();
+      // ring: time to the pro's kill (cream), then the grace before they take you (red)
+      const pro = clamp01(e.ageMs / e.proWindowMs);
+      const late = e.ageMs > e.proWindowMs;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = late ? C.bad : this.line;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      const cy = top - rise + r * 1.05;
+      const g = late ? clamp01((e.ageMs - e.proWindowMs) / graceMs) : pro;
+      ctx.arc(x, cy, r + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - g));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     this.drawFx();
     ctx.restore();
   }

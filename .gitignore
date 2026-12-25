@@ -7,3 +7,10 @@ tools/soak/out/*.raw
 tools/soak/out/
 .DS_Store
 dist-preview/
+
+# Sky's The Limit 2026 GRID data: licensed for this hackathon only, must never be committed.
+# tools/grid/extract_clutches.py writes its excerpt to local-data/.
+local-data/
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
