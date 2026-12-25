@@ -1,0 +1,13 @@
+{
+  "minutes": 30,
+  "quick": false,
+  "runs": 16,
+  "errors": [],
+  "p95FrameMsMax": 100,
+  "p95FrameMsMedian": 100,
+  "heapMBFirst": 1.5916051864624023,
+  "heapMBLast": 2.235335350036621,
+  "heapMBMax": 2.885878562927246,
+  "domFirst": 158,
+  "domLast": 178
+}

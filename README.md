@@ -88,3 +88,12 @@ Open the folder in **WebStorm** (or any JetBrains IDE with JavaScript support). 
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Assets and fonts: see [ASSETS.md](ASSETS.md).
+
+### Soak results so far
+
+`docs/soak-cloud-30min.*`: 30 minutes, 16 back-to-back bot runs in a cloud workspace with software graphics (no GPU): 0 errors, JS heap stayed between 1.6 and 2.9 MB (garbage-collected sawtooth, no growth), DOM size flat at 178 nodes once the top-5 list filled. Frame times there are capped by software rendering, so run the 8-hour soak on the real booth PC for frame-time evidence:
+
+```bash
+npm run build && npx vite preview --port 4173 &
+npm run soak -- --minutes 480
+```

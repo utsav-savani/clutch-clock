@@ -4,5 +4,6 @@ coverage/
 test-results/
 playwright-report/
 tools/soak/out/*.raw
+tools/soak/out/
 .DS_Store
 dist-preview/
