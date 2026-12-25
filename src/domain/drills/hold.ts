@@ -14,7 +14,8 @@ interface Peek {
 /**
  * Hold the Angle: targets peek from one of a few fixed doorways after a random
  * delay. Players learn to pre-aim the angle and react, not to spam-click:
- * a click with nothing showing is a false start.
+ * a click with nothing showing is a false start. The peek schedule is fixed by
+ * the seed, so a whole day's players face the same course.
  */
 export class HoldDrill {
   private elapsed = 0;
@@ -61,7 +62,6 @@ export class HoldDrill {
       this.peeks.push({ hit: false, reactionMs: null });
       events.push({ type: 'expire', id: p.id, pos: p.pos });
       this.peekNow = null;
-      this.nextPeekAt = this.elapsed + this.delay();
     }
     if (this.done) {
       this.peekNow = null; // a peek cut off by the buzzer is not counted
@@ -74,6 +74,9 @@ export class HoldDrill {
       const id = this.nextId++;
       this.peekNow = { id, pos, shownAt: this.elapsed };
       this.lastPos = pos;
+      // Fixed schedule: the next peek time never depends on how the player reacted,
+      // so every player (and the leader's ghost) faces the same course.
+      this.nextPeekAt = this.nextPeekAt + this.cfg.peekWindowMs + this.delay();
       events.push({ type: 'spawn', id, pos });
     }
     return events;
@@ -91,7 +94,6 @@ export class HoldDrill {
     const reactionMs = this.elapsed - p.shownAt;
     this.peeks.push({ hit: true, reactionMs });
     this.peekNow = null;
-    this.nextPeekAt = this.elapsed + this.delay();
     return [{ type: 'hit', id: p.id, pos: p.pos, timeMs: reactionMs, quality: 1 - d / this.cfg.radius }];
   }
 

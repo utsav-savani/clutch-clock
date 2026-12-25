@@ -12,6 +12,11 @@ export interface FlickTargetResult {
   timeMs: number | null;
   misclicks: number;
   firstClick: ClickOffset | null;
+  /** Where the target was, where the flick started, and when (drill time), for the miss replay. */
+  pos: { x: number; y: number };
+  origin: { x: number; y: number };
+  bornAt: number;
+  firstClickAt: number | null;
 }
 
 export interface FlickResult {

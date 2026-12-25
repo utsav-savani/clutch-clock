@@ -3,6 +3,10 @@ import { GameMachine } from '../domain/machine';
 import type { Effect, MachineEvent, MachineView } from '../domain/machine';
 import type { Leaderboard } from '../domain/leaderboard';
 import { cardUrl } from '../domain/statsCard';
+import { dailySeed } from '../domain/daily';
+import { HeatGrid } from '../domain/heat';
+import { decodeRecording, encodeRecording } from '../domain/replay';
+import type { Ghost } from '../domain/machine';
 import { buildCard } from './card';
 import { LeaderboardService } from './leaderboardService';
 import type { Bus, Clock, KeyValueStore } from './ports';
@@ -12,7 +16,8 @@ export interface ControllerDeps {
   store: KeyValueStore;
   clock: Clock;
   bus: Bus;
-  seed: () => number;
+  /** Defaults to today's course (one seed per booth day). */
+  seed?: () => number;
   /** Public URL of the static card page that decodes the QR fragment. */
   cardBaseUrl: string;
   liveIntervalMs?: number;
@@ -29,13 +34,69 @@ export class GameController {
   private sinceLive = Number.POSITIVE_INFINITY;
   private lastCard: string | null = null;
   private readonly unsubscribe: () => void;
+  private heatGrid: HeatGrid;
+  private heatDay: string;
 
   constructor(private readonly d: ControllerDeps) {
-    this.machine = new GameMachine(d.config, d.seed);
     this.boards = new LeaderboardService(d.store, d.clock, d.bus);
+    this.machine = new GameMachine(d.config, d.seed ?? (() => dailySeed(this.boards.todayKey())));
+    this.heatDay = this.boards.todayKey();
+    this.heatGrid = this.loadHeat(this.heatDay);
     this.unsubscribe = d.bus.subscribe((m) => {
-      if (m.type === 'hello') this.boards.announce();
+      if (m.type === 'hello') {
+        this.boards.announce();
+        this.d.bus.publish({ type: 'heat', day: this.heatDay, heat: this.heat().toJSON() });
+      }
     });
+  }
+
+  // ── today's ghost (the #1 run) and click heatmap, stored per booth day ──
+
+  private ghostKey(): string {
+    return `cc:ghost:${this.boards.todayKey()}`;
+  }
+
+  loadGhost(): Ghost | null {
+    const raw = this.d.store.getItem(this.ghostKey());
+    if (!raw) return null;
+    try {
+      const o = JSON.parse(raw) as { initials: string; score: number; rec: string };
+      const recording = decodeRecording(o.rec);
+      return recording && typeof o.initials === 'string' && typeof o.score === 'number' ? { initials: o.initials, score: o.score, recording } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  ghostInfo(): { initials: string; score: number } | null {
+    const g = this.loadGhost();
+    return g ? { initials: g.initials, score: g.score } : null;
+  }
+
+  heat(): HeatGrid {
+    const day = this.boards.todayKey();
+    if (day !== this.heatDay) {
+      this.heatDay = day;
+      this.heatGrid = this.loadHeat(day);
+    }
+    return this.heatGrid;
+  }
+
+  private loadHeat(day: string): HeatGrid {
+    const raw = this.d.store.getItem(`cc:heat:${day}`);
+    try {
+      return raw ? HeatGrid.fromJSON(JSON.parse(raw)) : new HeatGrid();
+    } catch {
+      return new HeatGrid();
+    }
+  }
+
+  private saveHeat(): void {
+    try {
+      this.d.store.setItem(`cc:heat:${this.heatDay}`, JSON.stringify(this.heatGrid.toJSON()));
+    } catch {
+      /* storage full: the heatmap is a nice-to-have */
+    }
   }
 
   /** Subscribe to effects (renderer particles, audio). */
@@ -45,7 +106,15 @@ export class GameController {
   }
 
   input(ev: MachineEvent): void {
-    this.handle(this.machine.dispatch(ev));
+    const phase = this.machine.phase;
+    if (ev.type === 'down' && phase === 'attract') this.machine.setGhost(this.loadGhost());
+    const effects = this.machine.dispatch(ev);
+    if (ev.type === 'down' && (phase === 'flick' || phase === 'hold')) {
+      const hit = effects.some((e) => e.type === 'fx' && !e.ghost && e.event.type === 'hit');
+      this.heat().add(ev.pos, hit);
+      this.d.bus.publish({ type: 'click', x: Math.round(ev.pos.x), y: Math.round(ev.pos.y), hit });
+    }
+    this.handle(effects);
   }
 
   step(dtMs: number): void {
@@ -87,6 +156,10 @@ export class GameController {
 
   staffResetBoard(): void {
     this.boards.resetToday();
+    this.d.store.removeItem(this.ghostKey());
+    this.heatGrid = new HeatGrid();
+    this.saveHeat();
+    this.d.bus.publish({ type: 'heat', day: this.heatDay, heat: this.heatGrid.toJSON() });
   }
 
   dispose(): void {
@@ -96,8 +169,16 @@ export class GameController {
 
   private handle(effects: Effect[]): void {
     for (const e of effects) {
+      if (e.type === 'runComplete' || e.type === 'abandoned') this.saveHeat();
       if (e.type === 'saveEntry') {
         const { rank } = this.boards.save(e.entry.initials, e.entry.score);
+        if (rank === 1) {
+          try {
+            this.d.store.setItem(this.ghostKey(), JSON.stringify({ initials: e.entry.initials, score: e.entry.score, rec: encodeRecording(e.entry.summary.recording) }));
+          } catch {
+            /* no room for the ghost: the race simply has no ghost today */
+          }
+        }
         const card = buildCard(e.entry.summary, e.entry.initials, rank, this.boards.todayKey());
         this.lastCard = cardUrl(this.d.cardBaseUrl, card);
         this.handle(this.machine.dispatch({ type: 'rank', rank }));

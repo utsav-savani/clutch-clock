@@ -9,6 +9,10 @@ const flickTarget = (hit: boolean, timeMs: number | null, misclicks = 0) => ({
   timeMs,
   misclicks,
   firstClick: null,
+  pos: { x: 0, y: 0 },
+  origin: { x: 0, y: 0 },
+  bornAt: 0,
+  firstClickAt: null,
 });
 
 describe('flick scoring', () => {

@@ -1,4 +1,5 @@
 import type { Entry } from '../domain/leaderboard';
+import type { HeatJSON } from '../domain/heat';
 import type { DrillKind } from '../domain/results';
 import type { Phase } from '../domain/machine';
 
@@ -22,7 +23,9 @@ export type BusMessage =
   | { type: 'hello' }
   | { type: 'board'; day: string; top: Entry[] }
   | { type: 'live'; phase: Phase; drill: DrillKind | null; timeLeftMs: number | null; hits: number; trackPct: number; reactionMs: number | null }
-  | { type: 'result'; initials: string; score: number; rank: number; tier: string };
+  | { type: 'result'; initials: string; score: number; rank: number; tier: string }
+  | { type: 'click'; x: number; y: number; hit: boolean }
+  | { type: 'heat'; day: string; heat: HeatJSON };
 
 export interface Bus {
   publish(msg: BusMessage): void;

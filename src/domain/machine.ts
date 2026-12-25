@@ -3,6 +3,10 @@ import { ARENA } from './config';
 import { diagnose } from './diagnosis';
 import type { Tip } from './diagnosis';
 import { FlickDrill } from './drills/flick';
+import { createDrill, GhostRunner, Recorder, REPLAY_VERSION } from './replay';
+import type { Recording, GhostLive } from './replay';
+import { worstFlick } from './missReplay';
+import type { MissReplay } from './missReplay';
 import { HoldDrill } from './drills/hold';
 import { TrackDrill } from './drills/track';
 import type { DrillEvent, TargetView } from './drills/types';
@@ -10,7 +14,6 @@ import { sanitizeInitials } from './initials';
 import { dist, vec } from './math';
 import type { Vec2 } from './math';
 import type { DrillKind, FlickResult, HoldResult, RunStats, TrackResult } from './results';
-import { Rng } from './rng';
 import { clutchScore, scoreFlick, scoreHold, scoreTrack, tierFor } from './scoring';
 import type { Tier } from './scoring';
 
@@ -34,11 +37,27 @@ export interface RunSummary {
   clutch: number;
   tier: Tier;
   tip: Tip;
+  /** Every mouse event of the run, so it can be replayed as a ghost. */
+  recording: Recording;
+  /** The flick that went most wrong, for the slow-motion replay. */
+  miss: MissReplay | null;
+}
+
+/** The leader's run that the next players race against. */
+export interface Ghost {
+  initials: string;
+  score: number;
+  recording: Recording;
+}
+
+export interface GhostView extends GhostLive {
+  initials: string;
+  score: number;
 }
 
 export type Effect =
   | { type: 'phase'; from: Phase; to: Phase }
-  | { type: 'fx'; drill: DrillKind | 'intro'; event: DrillEvent }
+  | { type: 'fx'; drill: DrillKind | 'intro'; event: DrillEvent; ghost?: boolean }
   | { type: 'countdown'; secondsLeft: number }
   | { type: 'runComplete'; summary: RunSummary }
   | { type: 'saveEntry'; entry: { initials: string; score: number; summary: RunSummary } }
@@ -66,6 +85,8 @@ export interface MachineView {
   hud: HudView;
   results: { summary: RunSummary; saved: boolean; rank: number | null; initials: string | null } | null;
   idleMs: number;
+  /** The leader's ghost racing you on today's course, if there is one. */
+  ghost: GhostView | null;
 }
 
 type Drill = FlickDrill | TrackDrill | HoldDrill;
@@ -83,8 +104,10 @@ export class GameMachine {
   private idle = 0;
   private cursor: Vec2 = CENTER;
   private held = false;
-  private rng: Rng = new Rng(1);
   private seed = 1;
+  private recorder: Recorder = new Recorder(1);
+  private ghostSrc: Ghost | null = null;
+  private ghost: GhostRunner | null = null;
   private drillIndex = 0;
   private drill: Drill | null = null;
   private flickRes: FlickResult | null = null;
@@ -106,6 +129,11 @@ export class GameMachine {
     return this.p;
   }
 
+  /** Set (or clear) the ghost used from the next run on. Ignored if it was recorded on another course. */
+  setGhost(g: Ghost | null): void {
+    this.ghostSrc = g;
+  }
+
   dispatch(ev: MachineEvent): Effect[] {
     const out: Effect[] = [];
     switch (ev.type) {
@@ -115,17 +143,20 @@ export class GameMachine {
       case 'move':
         this.cursor = ev.pos;
         this.idle = 0;
+        if (this.drill) this.recorder.move(this.drill.elapsedMs, ev.pos);
         break;
       case 'down':
         this.cursor = ev.pos;
         this.held = true;
         this.idle = 0;
+        if (this.drill && !this.drill.done) this.recorder.down(this.drill.elapsedMs, ev.pos);
         this.pointerDown(ev.pos, out);
         break;
       case 'up':
         this.cursor = ev.pos;
         this.held = false;
         this.idle = 0;
+        if (this.drill) this.recorder.up(this.drill.elapsedMs, ev.pos);
         break;
       case 'initials':
         this.idle = 0;
@@ -167,6 +198,10 @@ export class GameMachine {
           ? { summary: this.summary, saved: this.saved, rank: this.rank, initials: this.savedInitials }
           : null,
       idleMs: this.idle,
+      ghost:
+        this.ghost && this.ghostSrc && isDrill
+          ? { ...this.ghost.liveStats(), initials: this.ghostSrc.initials, score: this.ghostSrc.score }
+          : null,
     };
   }
 
@@ -216,24 +251,25 @@ export class GameMachine {
     this.savedInitials = null;
     this.rank = null;
     this.held = false;
+    this.ghost = null;
   }
 
   private startRun(out: Effect[]): void {
     this.clearRun();
-    this.seed = this.seedSource() >>> 0;
-    this.rng = new Rng(this.seed);
+    this.seed = this.seedSource() >>> 0 || 1;
+    this.recorder = new Recorder(this.seed);
+    const g = this.ghostSrc;
+    this.ghost = g && g.recording.seed === this.seed && g.recording.v === REPLAY_VERSION ? new GhostRunner(this.cfg, g.recording) : null;
     this.go('intro', out);
   }
 
   private startDrill(out: Effect[]): void {
     const kind = DRILL_ORDER[this.drillIndex] as DrillKind;
     this.hud = { ...emptyHud(), falseStarts: 0 };
-    this.drill =
-      kind === 'flick'
-        ? new FlickDrill(this.cfg.flick, this.rng, this.cursor)
-        : kind === 'track'
-          ? new TrackDrill(this.cfg.track, this.rng)
-          : new HoldDrill(this.cfg.hold, this.rng);
+    this.drill = createDrill(this.cfg, kind, this.seed, this.cursor);
+    this.recorder.begin(kind);
+    this.recorder.move(0, this.cursor);
+    this.ghost?.startDrill(kind);
     this.go(kind, out);
     for (const t of this.drill.targets()) out.push({ type: 'fx', drill: kind, event: { type: 'spawn', id: t.id, pos: t.pos } });
   }
@@ -301,6 +337,7 @@ export class GameMachine {
     const events =
       d instanceof FlickDrill ? d.update(dt, this.cursor) : d instanceof TrackDrill ? d.update(dt, this.cursor, this.held) : d.update(dt);
     this.emit(kind, events, out);
+    if (this.ghost) for (const e of this.ghost.advanceTo(d.elapsedMs)) if (e.type === 'hit' || e.type === 'miss') out.push({ type: 'fx', drill: kind, event: e, ghost: true });
     if (d instanceof TrackDrill) {
       const r = d.result();
       this.hud.trackPct = d.elapsedMs > 0 ? (r.onTargetMs / d.elapsedMs) * 100 : 0;
@@ -354,7 +391,9 @@ export class GameMachine {
     const hold = scoreHold(this.holdRes ?? { kind: 'hold', peeks: [], falseStarts: 0 }, s);
     const stats: RunStats = { flick, track, hold };
     const clutch = clutchScore({ flick: flick.sub, track: track.sub, hold: hold.sub }, s);
-    return { seed: this.seed, stats, clutch, tier: tierFor(clutch), tip: diagnose(stats) };
+    const recording = this.recorder.finish();
+    const miss = worstFlick(this.flickRes?.targets ?? [], recording.drills.flick);
+    return { seed: this.seed, stats, clutch, tier: tierFor(clutch), tip: diagnose(stats), recording, miss };
   }
 
   private save(initials: string, out: Effect[]): void {

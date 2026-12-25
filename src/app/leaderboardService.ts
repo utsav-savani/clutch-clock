@@ -98,7 +98,8 @@ export class LeaderboardService {
   /** Removes the oldest non-today item (side files first, then boards). Returns false if nothing left. */
   private pruneOldest(today: string): boolean {
     const keys = this.store.keys();
-    const side = keys.filter((k) => k.startsWith('cc:corrupt:') || k.startsWith('cc:archive:')).sort();
+    const oldExtras = keys.filter((k) => (k.startsWith('cc:ghost:') || k.startsWith('cc:heat:')) && !k.endsWith(today));
+    const side = [...keys.filter((k) => k.startsWith('cc:corrupt:') || k.startsWith('cc:archive:')), ...oldExtras].sort();
     const victim = side[0] ?? keys.filter((k) => isBoardKey(k) && k !== BOARD + today).sort()[0];
     if (!victim) return false;
     this.store.removeItem(victim);
