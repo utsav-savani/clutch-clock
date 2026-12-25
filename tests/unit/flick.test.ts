@@ -106,3 +106,48 @@ describe('FlickDrill', () => {
     }
   });
 });
+
+describe('FlickDrill: a fixed daily course', () => {
+  it('serves the same target sequence however the player plays (so a ghost and a player share a course)', () => {
+    const fast = make(21);
+    const slow = make(21);
+    const seqFast: string[] = [];
+    const seqSlow: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const t = fast.targets()[0]!;
+      seqFast.push(`${t.pos.x.toFixed(3)},${t.pos.y.toFixed(3)}`);
+      fast.update(200, t.pos);
+      fast.pointerDown(t.pos);
+    }
+    for (let i = 0; i < 12; i++) {
+      const t = slow.targets()[0]!;
+      seqSlow.push(`${t.pos.x.toFixed(3)},${t.pos.y.toFixed(3)}`);
+      slow.pointerDown(add(t.pos, vec(500, 0))); // a miss first
+      slow.update(cfg.targetLifeMs + 5, vec(10, 10)); // then let it expire
+    }
+    expect(seqSlow).toEqual(seqFast);
+  });
+
+  it('keeps every next target a real flick away from the previous one', () => {
+    const d = make(8);
+    let prev = only(d).pos;
+    for (let i = 0; i < 30; i++) {
+      d.pointerDown(prev);
+      const next = only(d).pos;
+      expect(dist(next, prev)).toBeGreaterThanOrEqual(cfg.minFlickDistance - 1e-6);
+      prev = next;
+    }
+  });
+
+  it('records where each target was and when it was first clicked, for the miss replay', () => {
+    const d = make(3);
+    const t = only(d);
+    d.update(300, center);
+    d.pointerDown(add(t.pos, vec(5, 0)));
+    const r = d.result().targets[0]!;
+    expect(r.pos).toEqual(t.pos);
+    expect(r.origin).toEqual(center);
+    expect(r.bornAt).toBe(0);
+    expect(r.firstClickAt).toBe(300);
+  });
+});

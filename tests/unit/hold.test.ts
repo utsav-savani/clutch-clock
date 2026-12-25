@@ -84,3 +84,22 @@ describe('HoldDrill', () => {
     expect(d.peek()).toBeNull();
   });
 });
+
+describe('HoldDrill: a fixed daily course', () => {
+  it('peeks at the same times and places whether the player reacts fast or not at all', () => {
+    const sharp = make(13);
+    const asleep = make(13);
+    const spawnsA: string[] = [];
+    const spawnsB: string[] = [];
+    let t = 0;
+    while (!sharp.done) {
+      for (const e of sharp.update(10)) if (e.type === 'spawn') spawnsA.push(`${t}:${e.pos.x},${e.pos.y}`);
+      for (const e of asleep.update(10)) if (e.type === 'spawn') spawnsB.push(`${t}:${e.pos.x},${e.pos.y}`);
+      const p = sharp.peek();
+      if (p && p.ageMs >= 200) sharp.pointerDown(p.pos);
+      t += 10;
+    }
+    expect(spawnsA.length).toBeGreaterThan(5);
+    expect(spawnsB).toEqual(spawnsA);
+  });
+});

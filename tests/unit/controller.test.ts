@@ -68,3 +68,37 @@ describe('GameController: wires the machine to storage, the second screen and th
     expect(c.leaderboard().size).toBe(0);
   });
 });
+
+describe('GameController: daily course, ghost and heatmap', () => {
+  it("everyone plays today's course, and the #1 run becomes the ghost for the next player", () => {
+    const store = new MemoryStore();
+    const clock = new FakeClock(Date.parse('2027-01-10T06:30:00Z'), 330);
+    const bus = new MemoryBus();
+    const c = new GameController({ config: defaultConfig, store, clock, bus, cardBaseUrl: 'https://x/card.html' });
+    expect(c.view().ghost).toBeNull();
+    play(c, clock);
+    c.input({ type: 'initials', initials: 'TOP' });
+    expect(c.ghostInfo()).toMatchObject({ initials: 'TOP' });
+    c.input({ type: 'next' });
+    // next player
+    c.input({ type: 'down', pos: { x: 800, y: 450 } });
+    c.input({ type: 'down', pos: { x: 800, y: 450 } });
+    for (let i = 0; i < 200; i++) {
+      clock.advance(16);
+      c.step(16);
+    }
+    expect(c.view().phase).toBe('flick');
+    expect(c.view().ghost?.initials).toBe('TOP');
+  });
+
+  it('publishes every click for the second-screen heatmap and keeps the day total', () => {
+    const { c, clock, msgs } = setup();
+    play(c, clock);
+    const clicks = msgs.filter((m) => m.type === 'click');
+    expect(clicks.length).toBeGreaterThan(10);
+    expect(c.heat().total).toBe(clicks.length);
+    c.input({ type: 'initials', initials: 'HTM' });
+    const again = new GameController({ config: defaultConfig, store: (c as unknown as { d: { store: MemoryStore } }).d.store, clock, bus: new MemoryBus(), cardBaseUrl: 'x' });
+    expect(again.heat().total).toBe(clicks.length);
+  });
+});
