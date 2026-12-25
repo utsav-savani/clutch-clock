@@ -1,18 +1,20 @@
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
-import { resolve } from 'node:path';
+import { resolve, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 
 /**
  * Emits sw.js with a precache list of every built file, so after one load the
  * booth runs with the network unplugged (game, leaderboard window and card page).
  */
 function offlineServiceWorker(): Plugin {
-  const publicFiles = ['icon.svg', 'manifest.webmanifest'];
+  const extra = ['index.html', 'board.html', 'card.html', 'icon.svg', 'manifest.webmanifest'];
   return {
     name: 'clutch-offline-sw',
     apply: 'build',
-    generateBundle(_opts, bundle) {
-      const files = [...Object.keys(bundle), ...publicFiles].filter((f) => !f.endsWith('.map')).sort();
+    // writeBundle (not generateBundle) so the HTML pages are already in the bundle list.
+    writeBundle(opts, bundle) {
+      const files = [...new Set([...Object.keys(bundle), ...extra])].filter((f) => !f.endsWith('.map') && f !== 'sw.js').sort();
       const version = Date.now().toString(36);
       const source = `// Generated at build time. Cache-first, versioned precache.
 const CACHE = 'clutch-clock-${version}';
@@ -35,7 +37,7 @@ self.addEventListener('fetch', (e) => {
   );
 });
 `;
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      writeFileSync(join(opts.dir ?? 'dist', 'sw.js'), source);
     },
   };
 }
