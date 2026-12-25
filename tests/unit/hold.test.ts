@@ -46,7 +46,7 @@ describe('HoldDrill', () => {
     d.update(230);
     const p = d.peek()!;
     const ev = d.pointerDown(p.pos);
-    expect(ev).toContainEqual(expect.objectContaining({ type: 'hit', reactionMs: 230 }));
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'hit', timeMs: 230 }));
     expect(d.peek()).toBeNull();
     expect(d.result().peeks[0]).toEqual({ hit: true, reactionMs: 230 });
   });

@@ -45,7 +45,7 @@ describe('TrackDrill', () => {
     const d = make(2);
     for (let i = 0; i < 400; i++) {
       const t = d.target();
-      const behind = add(t.pos, scale(norm(t.vel), -(t.r + 30)));
+      const behind = add(t.pos, scale(norm(t.vel!), -(t.r + 30)));
       d.update(16, behind, true);
     }
     expect(d.result().meanSignedLag).toBeLessThan(-20);
@@ -53,7 +53,7 @@ describe('TrackDrill', () => {
     const e = make(2);
     for (let i = 0; i < 400; i++) {
       const t = e.target();
-      const ahead = add(t.pos, scale(norm(t.vel), t.r + 30));
+      const ahead = add(t.pos, scale(norm(t.vel!), t.r + 30));
       e.update(16, ahead, true);
     }
     expect(e.result().meanSignedLag).toBeGreaterThan(20);
