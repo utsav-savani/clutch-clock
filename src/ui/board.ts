@@ -4,6 +4,8 @@ import { LeaderboardService } from '../app/leaderboardService';
 import type { BusMessage, Clock } from '../app/ports';
 import type { Entry } from '../domain/leaderboard';
 import { tierFor } from '../domain/scoring';
+import { HeatGrid } from '../domain/heat';
+import { ARENA } from '../domain/config';
 import { broadcastBus } from '../infra/broadcastBus';
 import { browserStore } from '../infra/browserStore';
 import { $, fmtClock, h, setText } from './dom';
@@ -30,22 +32,18 @@ const live = h('section.b-live.idle.chamfer', {}, h('div.label', {}, 'Now playin
 const who = h('div.who');
 const score = h('div.score');
 const what = h('div.what');
+const heatCanvas = h<'canvas'>('canvas.heat', { width: 800, height: 450, 'data-testid': 'heatmap' });
+const heatStats = h('span.heat-stats', { 'data-testid': 'heat-stats' }, '0 clicks');
 const announce = h('div.announce', { 'data-testid': 'announce' }, h('div.card', {}, who, score, what));
 
 root.append(
   h('header.b-head', {}, h('h1', {}, "Today's ", h('span', {}, 'top 10')), h('div.meta', {}, 'Clutch Clock', day, time)),
   list,
   h(
-    'div',
+    'div.b-side',
     {},
     live,
-    h(
-      'div.b-howto',
-      {},
-      h('div', {}, h('b', {}, '01'), 'Flick: snap to each target.'),
-      h('div', {}, h('b', {}, '02'), 'Track: hold the button, stay on it.'),
-      h('div', {}, h('b', {}, '03'), 'Hold the angle: wait for the peek.'),
-    ),
+    h('section.b-heat.chamfer', {}, h('div.b-heat-head', {}, h('span.label', {}, "Where today's crowd clicks"), heatStats), heatCanvas),
   ),
   h('footer.b-foot', {}, h('span', {}, 'Scores live on this machine'), h('span.ok', {}, '● Works with Wi-Fi off'), h('span', {}, 'Resets at local midnight')),
 );
@@ -94,7 +92,100 @@ function celebrate(m: Extract<BusMessage, { type: 'result' }>): void {
   announceTimer = window.setTimeout(() => announce.classList.remove('show'), 6500);
 }
 
+// ── click heatmap ─────────────────────────────────────────
+const store = browserStore();
+function loadHeat(): HeatGrid {
+  try {
+    const raw = store.getItem(`cc:heat:${boards.todayKey()}`);
+    return raw ? HeatGrid.fromJSON(JSON.parse(raw)) : new HeatGrid();
+  } catch {
+    return new HeatGrid();
+  }
+}
+let heat = loadHeat();
+const pulses: { x: number; y: number; hit: boolean; t: number }[] = [];
+const hctx = heatCanvas.getContext('2d')!;
+function heatText(): void {
+  setText(heatStats, `${heat.total.toLocaleString()} clicks · ${heat.total ? Math.round((heat.hits / heat.total) * 100) : 0}% hits`);
+}
+heatText();
+function drawHeat(now: number): void {
+  const W = heatCanvas.width;
+  const H = heatCanvas.height;
+  const sx = W / ARENA.width;
+  hctx.clearRect(0, 0, W, H);
+  hctx.fillStyle = 'rgba(7,20,43,0.55)';
+  hctx.fillRect(0, 0, W, H);
+  hctx.strokeStyle = 'rgba(244,239,230,0.06)';
+  for (let x = 0; x <= W; x += W / 16) {
+    hctx.beginPath();
+    hctx.moveTo(x, 0);
+    hctx.lineTo(x, H);
+    hctx.stroke();
+  }
+  for (let y = 0; y <= H; y += H / 9) {
+    hctx.beginPath();
+    hctx.moveTo(0, y);
+    hctx.lineTo(W, y);
+    hctx.stroke();
+  }
+  if (heat.max > 0) {
+    hctx.globalCompositeOperation = 'lighter';
+    const cw = W / heat.cols;
+    const ch = H / heat.rows;
+    for (let r = 0; r < heat.rows; r++)
+      for (let c = 0; c < heat.cols; c++) {
+        const n = heat.cell(c, r);
+        if (!n) continue;
+        const a = Math.pow(n / heat.max, 0.6);
+        const x = (c + 0.5) * cw;
+        const y = (r + 0.5) * ch;
+        const rad = cw * (1.6 + a * 1.4);
+        const g = hctx.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, `rgba(255,176,32,${0.55 * a + 0.12})`);
+        g.addColorStop(0.5, `rgba(255,90,31,${0.3 * a + 0.05})`);
+        g.addColorStop(1, 'rgba(255,90,31,0)');
+        hctx.fillStyle = g;
+        hctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    hctx.globalCompositeOperation = 'source-over';
+  }
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i]!;
+    const k = (now - p.t) / 900;
+    if (k >= 1) {
+      pulses.splice(i, 1);
+      continue;
+    }
+    hctx.globalAlpha = 1 - k;
+    hctx.strokeStyle = p.hit ? '#36E2A1' : '#FF3B5C';
+    hctx.lineWidth = 3;
+    hctx.beginPath();
+    hctx.arc(p.x * sx, p.y * sx, 4 + k * 26, 0, Math.PI * 2);
+    hctx.stroke();
+    hctx.globalAlpha = 1;
+  }
+  hctx.strokeStyle = 'rgba(244,239,230,0.35)';
+  hctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+}
+
 function onMessage(m: BusMessage): void {
+  if (m.type === 'click') {
+    heat.add({ x: m.x, y: m.y }, m.hit);
+    pulses.push({ x: m.x, y: m.y, hit: m.hit, t: performance.now() });
+    if (pulses.length > 60) pulses.shift();
+    heatText();
+    return;
+  }
+  if (m.type === 'heat') {
+    try {
+      heat = HeatGrid.fromJSON(m.heat);
+      heatText();
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
   if (m.type === 'board') render(m.top, m.day);
   else if (m.type === 'result') celebrate(m);
   else if (m.type === 'live') {
@@ -155,7 +246,10 @@ function frame(now: number): void {
   if (k !== lastDay) {
     lastDay = k;
     refresh();
+    heat = loadHeat();
+    heatText();
   }
+  drawHeat(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

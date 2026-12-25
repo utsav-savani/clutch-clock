@@ -10,5 +10,6 @@ A dated log of what was built, with which tool, and what it saved. This feeds th
 | 2026-12-25 | App layer: offline daily leaderboard (midnight roll, corrupt-file recovery, quota pruning), second-screen bus, controller, card builder; tests first | Claude | |
 | 2026-12-25 | UI: WebGL sky shader, Canvas 2D arena with pooled particles, synthesised sound, attract-mode bot demo, drill cards, HUD, results with initials picker and QR, staff menu, second-monitor board, phone card page | Claude | |
 | 2026-12-25 | Playwright e2e suite with a real mouse (full loop, reset between players, offline board, service worker) and an 8-hour soak script | Claude | Found and fixed: idle timer reset between drills; service worker cache misses caused by `Vary` headers |
+| 2026-12-25 | Daily course, run recording and ghost race against today's #1; slow-motion worst-flick replay; live crowd heatmap on the second screen. Tests first (19 new unit tests), then 3 new Playwright tests | Claude | Made flick targets independent of the cursor so a recording replays on the same course |
 | | *Open the project in WebStorm, run `.run/All checks`* | WebStorm | |
 | | *Junie tasks (see docs/SUBMISSION.md, "Junie tasks")* | Junie | |

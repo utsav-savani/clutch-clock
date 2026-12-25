@@ -67,6 +67,7 @@ export class ArenaRenderer {
 
     if (v.phase === 'hold' || (v.phase === 'brief' && v.drill === 'hold')) this.drawCover(v);
     if (v.phase !== 'track') this.trail.length = 0;
+    if (!v.ghost) this.ghostTrail.length = 0;
     for (const t of v.targets) {
       if (t.kind === 'flick') this.drawFlick(t);
       else if (t.kind === 'track') this.drawTrack(t);
@@ -74,6 +75,7 @@ export class ArenaRenderer {
       else this.drawIntro(t);
     }
     if (v.phase === 'hold') this.drawCoverFront();
+    if (v.ghost) this.drawGhost(v.ghost.cursor, v.ghost.initials, v.ghost.held);
     this.drawFx();
     ctx.restore();
   }
@@ -273,6 +275,51 @@ export class ArenaRenderer {
     const breathe = this.reducedMotion ? 1 : 1 + Math.sin(s * 4) * 0.04;
     this.disc(t.pos.x, t.pos.y, t.r * breathe);
     this.ticks(t.pos.x, t.pos.y, t.r * breathe, s * 0.8, C.cream, 16);
+  }
+
+  /** The leader's ghost: a translucent crosshair with their initials, trailing a short tail. */
+  private ghostTrail: { x: number; y: number }[] = [];
+  private drawGhost(p: { x: number; y: number }, initials: string, held: boolean): void {
+    const ctx = this.ctx;
+    this.ghostTrail.push({ x: p.x, y: p.y });
+    if (this.ghostTrail.length > 10) this.ghostTrail.shift();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < this.ghostTrail.length; i++) {
+      const a = this.ghostTrail[i - 1]!;
+      const b = this.ghostTrail[i]!;
+      ctx.globalAlpha = (i / this.ghostTrail.length) * 0.35;
+      ctx.strokeStyle = '#BFE3FF';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#BFE3FF';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, held ? 15 : 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(a) * 22, p.y + Math.sin(a) * 22);
+      ctx.lineTo(p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30);
+      ctx.stroke();
+    }
+    ctx.font = "700 15px 'JetBrains Mono', monospace";
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const label = `GHOST ${initials}`;
+    const w = ctx.measureText(label).width + 14;
+    ctx.fillStyle = 'rgba(7,20,43,0.75)';
+    ctx.fillRect(p.x + 26, p.y - 34, w, 22);
+    ctx.fillStyle = '#BFE3FF';
+    ctx.fillText(label, p.x + 33, p.y - 23);
+    ctx.globalAlpha = 1;
   }
 
   // ── effects ──────────────────────────────────────────────

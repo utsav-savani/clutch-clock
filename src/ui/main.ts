@@ -15,6 +15,7 @@ import { readSettings } from '../infra/settings';
 import { $ } from './dom';
 import { ArenaRenderer, COLORS } from './render/arena';
 import { Sky } from './render/sky';
+import { drawMissReplay } from './render/missReplay';
 import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
 import { h } from './dom';
 
@@ -27,13 +28,14 @@ const store = browserStore();
 const bus = broadcastBus();
 const synth = new Synth();
 synth.muted = settings.mute;
-let seedCounter = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+// Everyone plays today's course (one seed per booth day) unless ?seed= pins one.
+const fixedSeed = settings.seed;
 const controller = new GameController({
   config: cfg,
   store,
   clock,
   bus,
-  seed: () => settings.seed ?? (seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0),
+  ...(fixedSeed !== null ? { seed: () => fixedSeed } : {}),
   cardBaseUrl: settings.cardBaseUrl,
 });
 
@@ -72,6 +74,7 @@ const staff = new StaffPanel({
   resetBoard: () => {
     controller.staffResetBoard();
     attract.setBoard(controller.leaderboard().top(5));
+    attract.setGhost(controller.ghostInfo());
     toast.show("Today's leaderboard was reset (a copy was archived)");
   },
   hardReset: () => controller.input({ type: 'staffReset' }),
@@ -93,6 +96,7 @@ const staff = new StaffPanel({
 });
 ui.append(attract.el, introScreen(), brief.el, hud.el, results.el, staff.el, perf, toast.el);
 attract.setBoard(controller.leaderboard().top(5));
+    attract.setGhost(controller.ghostInfo());
 
 // ── viewport ──────────────────────────────────────────────
 let vp = new Viewport(innerWidth, innerHeight);
@@ -159,6 +163,10 @@ const pan = (x: number) => (x / 1600) * 2 - 1;
 
 function director(effects: Effect[], audible: boolean): void {
   for (const e of effects) {
+    if (e.type === 'fx' && e.ghost) {
+      if (e.event.type === 'hit') arena.fx.ring(e.event.pos.x, e.event.pos.y, 20, 60, '#BFE3FF', 0.35, 3);
+      continue;
+    }
     if (e.type === 'fx') {
       const ev = e.event;
       if (ev.type === 'hit') {
@@ -204,6 +212,7 @@ function director(effects: Effect[], audible: boolean): void {
       if (e.to === 'attract') {
         synth.setHum(false);
         attract.setBoard(controller.leaderboard().top(5));
+    attract.setGhost(controller.ghostInfo());
         results.setQr(null);
         arena.fx.clear();
         demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
@@ -224,6 +233,7 @@ controller.onEffects((effects) => {
     const link = controller.cardLink();
     results.setQr(link ? qrSvg(link) : null);
     attract.setBoard(controller.leaderboard().top(5));
+    attract.setGhost(controller.ghostInfo());
   }
 });
 
@@ -231,6 +241,8 @@ controller.onEffects((effects) => {
 bus.subscribe(() => undefined);
 
 // ── frame loop ────────────────────────────────────────────
+let lastGhost: { initials: string; score: number } | null = null;
+let resultsShown = false;
 const frameTimes = new Float32Array(240);
 let frameIdx = 0;
 let demoT = 0;
@@ -304,7 +316,17 @@ function frame(now: number): void {
     hud.update(v);
   }
   if (v.phase === 'flick' || v.phase === 'track' || v.phase === 'hold') hud.update(v);
-  if (v.phase === 'results') results.update(v, now, controller.provisionalRank());
+  if (v.ghost) lastGhost = { initials: v.ghost.initials, score: v.ghost.score };
+  if (v.phase === 'intro') lastGhost = null;
+  if (v.phase === 'results') {
+    if (!resultsShown) {
+      results.setGhostRef(lastGhost);
+      resultsShown = true;
+    }
+    results.update(v, now, controller.provisionalRank());
+    const miss = v.results?.summary.miss;
+    if (miss) drawMissReplay(results.missCanvas, miss, now - results.missStartedAt(), cfg.flick.radius);
+  } else resultsShown = false;
 
   const [mood, warm] = moodFor(v);
   sky.setMood(mood, warm);

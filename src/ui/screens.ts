@@ -17,6 +17,7 @@ export class AttractScreen {
   private readonly now: HTMLElement;
   private readonly demo: HTMLElement;
   private readonly demoLabel: HTMLElement;
+  private readonly ghostLine = h('div.ghostline', { 'data-testid': 'ghost-line' });
 
   constructor() {
     this.list = h<'ol'>('ol.board', { 'data-testid': 'attract-board' });
@@ -31,17 +32,21 @@ export class AttractScreen {
         'div.hero',
         {},
         h('div.eyebrow.label', {}, '90 seconds · 3 drills · 1 tip'),
-        h('h1.title', {}, h('span', {}, 'Clutch'), h('span', { 'data-text': 'Clock' }, 'Clock')),
+        h('h1.title', { 'aria-label': 'Clutch Clock' }, h('span', {}, 'Clutch'), h('span', { 'data-text': 'Clock' }, 'Clock')),
         h('p.pitch', {}, 'The aim trainer that tells you ', h('em', {}, 'how'), ' you miss.'),
         h('div.cta.chamfer', { 'data-testid': 'cta' }, h('i'), 'Click anywhere to play'),
       ),
-      h('div.side', {}, this.demo, h('aside.today.chamfer', {}, h('div.today-head', {}, h('h2', {}, "Today's top 5"), h('div.label', {}, 'Saved on this machine · no Wi-Fi')), this.list)),
+      h('div.side', {}, this.demo, h('aside.today.chamfer', {}, h('div.today-head', {}, h('h2', {}, "Today's top 5"), h('div.label', {}, 'Saved on this machine · no Wi-Fi')), this.ghostLine, this.list)),
       h(
         'div.ticker',
         {},
         h('div', {}, '✦ FLICK ✦ TRACK ✦ HOLD THE ANGLE ✦ WORKS OFFLINE ✦ SCAN YOUR STATS CARD ✦ ONE TIP THAT MAKES YOU BETTER '.repeat(4)),
       ),
     );
+  }
+
+  setGhost(g: { initials: string; score: number } | null): void {
+    setText(this.ghostLine, g ? `Today's course: race ${g.initials}'s ghost (${g.score})` : "Today's course: no ghost yet. Set the time to beat.");
   }
 
   setBoard(top: Entry[]): void {
@@ -121,11 +126,12 @@ export class Hud {
   private readonly s2 = h('div.stat.chamfer', {}, h('span.label'), h('b'));
   private readonly segs: HTMLElement[];
   private readonly call = h('div.callout');
+  private readonly race = h('div.race.chamfer', { 'data-testid': 'race' }, h('span.label'), h('b'), h('i'));
   private lastClock = '';
 
   constructor() {
     this.segs = (['flick', 'track', 'hold'] as const).map((d) => h('div.seg', {}, h('span.label', {}, DRILL_INFO[d].name), h('i')));
-    this.el = h('section.screen.hud', { 'data-testid': 'hud' }, this.tag, this.clock, h('div.stats', {}, this.s1, this.s2), h('div.segments', {}, ...this.segs), this.call);
+    this.el = h('section.screen.hud', { 'data-testid': 'hud' }, this.tag, this.clock, h('div.stats', {}, this.s1, this.s2), this.race, h('div.segments', {}, ...this.segs), this.call);
   }
 
   update(v: MachineView): void {
@@ -154,6 +160,7 @@ export class Hud {
       this.stat(this.s1, 'Reaction', hud.reactionMs === null ? '—' : `${hud.reactionMs}ms`);
       this.stat(this.s2, 'Too early', String(hud.falseStarts));
     }
+    this.updateRace(v);
     const order = ['flick', 'track', 'hold'];
     this.segs.forEach((s, i) => {
       const idx = order.indexOf(v.drill as string);
@@ -162,6 +169,29 @@ export class Hud {
       s.style.setProperty('--p', Math.min(1, p).toFixed(3));
       s.classList.toggle('on', i === idx);
     });
+  }
+
+  /** "vs ghost" chip: who is ahead on today's course right now. */
+  private updateRace(v: MachineView): void {
+    const g = v.ghost;
+    this.race.classList.toggle('on', !!g && v.phase !== 'brief');
+    if (!g) return;
+    setText(this.race.firstElementChild!, `vs ghost ${g.initials} · ${g.score}`);
+    let diff = 0;
+    let text = '';
+    if (v.drill === 'flick') {
+      diff = v.hud.hits - g.hits;
+      text = diff === 0 ? 'Level' : `${diff > 0 ? '+' : ''}${diff} hits`;
+    } else if (v.drill === 'track') {
+      diff = Math.round(v.hud.trackPct - g.trackPct);
+      text = diff === 0 ? 'Level' : `${diff > 0 ? '+' : ''}${diff}%`;
+    } else {
+      diff = v.hud.hits - g.hits;
+      text = diff === 0 ? 'Level' : `${diff > 0 ? '+' : ''}${diff} peeks`;
+    }
+    setText(this.race.children[1]!, text);
+    this.race.dataset.lead = diff > 0 ? 'ahead' : diff < 0 ? 'behind' : 'level';
+    setText(this.race.lastElementChild!, diff > 0 ? 'You lead' : diff < 0 ? 'Ghost leads' : '');
   }
 
   callout(text: string): void {
@@ -201,6 +231,12 @@ export class ResultsScreen {
   private letters = ['A', 'A', 'A'];
   private readonly rank = h('div.rank', { 'data-testid': 'rank' });
   private readonly preview = h('div.preview', { 'data-testid': 'rank-preview' });
+  private readonly verdict = h('div.verdict', { 'data-testid': 'verdict' });
+  readonly missCanvas = h<'canvas'>('canvas.miss-canvas', { width: 640, height: 300, 'data-testid': 'miss-replay' });
+  private readonly missLabel = h('div.miss-label');
+  private readonly missBox = h('div.miss.chamfer', {}, h('div.miss-head', {}, h('span.label', {}, 'Your worst flick · slow motion'), this.missLabel), this.missCanvas);
+  private ghostRef: { initials: string; score: number } | null = null;
+  private missStart = 0;
   private readonly qr = h('div.code', { 'data-testid': 'qr' });
   private readonly advance = h('div.advance', {}, h('i'));
   private shownSeed: number | null = null;
@@ -248,8 +284,8 @@ export class ResultsScreen {
     this.el = h(
       'section.screen.results',
       { 'data-testid': 'results' },
-      h('div.col', {}, h('div.label', {}, 'Clutch score'), this.big, h('div.tier', {}, h('span.label', {}, 'Tier'), this.tier), h('div.tip.chamfer', {}, h('div.label', {}, "Coach's tip"), this.tip)),
-      h('div.col.rows', {}, ...Object.values(this.rows)),
+      h('div.col', {}, h('div.label', {}, 'Clutch score'), this.big, h('div.tier', {}, h('span.label', {}, 'Tier'), this.tier), this.verdict, h('div.tip.chamfer', {}, h('div.label', {}, "Coach's tip"), this.tip)),
+      h('div.col.rows', {}, ...Object.values(this.rows), this.missBox),
       this.claim,
       this.advance,
     );
@@ -266,6 +302,15 @@ export class ResultsScreen {
       this.countFrom = 0;
       this.countTarget = s.clutch;
       this.countStart = nowMs;
+      this.missStart = nowMs;
+      const g = this.ghostRef;
+      setText(this.verdict, g ? (s.clutch > g.score ? `You beat ${g.initials}'s ghost by ${s.clutch - g.score}` : s.clutch === g.score ? `Dead level with ${g.initials}'s ghost` : `${g.initials}'s ghost wins by ${g.score - s.clutch}`) : 'No ghost yet today: your run can become it');
+      this.verdict.dataset.win = g && s.clutch > g.score ? '1' : '0';
+      this.missBox.style.display = s.miss ? '' : 'none';
+      if (s.miss) {
+        const a = Math.round(s.miss.along);
+        setText(this.missLabel, a > 6 ? `Overshot by ${a}` : a < -6 ? `Stopped ${-a} short` : `Off by ${Math.round(Math.hypot(s.miss.along, s.miss.lateral))} sideways`);
+      }
       setText(this.tier, s.tier.name);
       setText(this.tip, s.tip.text);
       const st = s.stats;
@@ -294,6 +339,15 @@ export class ResultsScreen {
     this.rank.innerHTML = r.saved && rank ? `#${rank} today<small>${r.initials ?? ''} · saved on this machine</small>` : '';
     const p = v.phaseDurationMs ? Math.min(1, v.phaseElapsedMs / v.phaseDurationMs) : 0;
     this.advance.style.setProperty('--p', p.toFixed(3));
+  }
+
+  /** The ghost this run raced (captured during play, before a save can replace it). */
+  setGhostRef(g: { initials: string; score: number } | null): void {
+    this.ghostRef = g;
+  }
+
+  missStartedAt(): number {
+    return this.missStart;
   }
 
   setQr(svg: string | null): void {

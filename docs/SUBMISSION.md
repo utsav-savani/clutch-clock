@@ -14,6 +14,9 @@ Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. On
 - **Track:** hold the button and stay on a smoothly moving target. Lag behind the target is measured along its velocity.
 - **Hold the Angle:** targets peek from cover after a random delay. Clicking early is a false start, so players learn to pre-aim and react instead of spamming.
 - **Clutch Score and one tip:** a 0–1000 score, a sky-themed tier (Drizzle to Cloudbreaker) and one plain-language coaching tip for the biggest weakness, such as "Your flicks overshoot. Ease off in the last 10% of the swipe."
+- **Race today's #1 ghost:** every fan plays the same daily course, so the day's best run is recorded and replayed as a ghost cursor beside you, with a live "you lead / ghost leads" chip. The results screen says who won and by how much.
+- **"How you missed" replay:** results replay your worst flick in slow motion, with your real mouse path against the ideal line and a verdict like "Stopped 7 short".
+- **Crowd heatmap:** the second monitor paints where today's crowd clicks, live, with total clicks and hit rate. It is the booth's shared story of the day.
 - **Live offline leaderboard on a second monitor:** today's top 10, a "now playing" panel and an announcement when someone places. It talks to the game over a BroadcastChannel and works with Wi-Fi off. Scores roll to a new board at local midnight.
 - **Take-home stats card:** a QR code on the results screen opens the player's card on their phone. All the stats are packed into the link itself, so the booth needs no server and nothing is uploaded. The card saves as an image.
 - **Booth-ready:** attract mode with a live bot demo, auto-reset when a player walks away, clean state for every player, a staff menu (Ctrl+Shift+S) to reset the day, end a run, show frame times, mute, export scores, quick mode and bigger targets. A service worker caches the whole game for offline use.
@@ -31,6 +34,8 @@ The brief asks for a fast, fun booth game that needs no tutorial, resets cleanly
 
 We started from the booth's constraints, not the game: a stranger walks up, has two minutes, and leaves; staff are busy; the network is unreliable. So the whole booth loop is one deterministic state machine (attract → intro → three drills → results → attract) written test-first in plain TypeScript with no browser dependencies. Every rule a judge cares about (sessions under three minutes, idle reset, abandon mid-drill, player 2 starting with zero state) is a unit test, and a Playwright suite plays full runs with a real mouse to prove it end to end. A soak script runs the bot back to back for hours and logs frame time and memory.
 
+To give the booth a reason to come back, the day's course is fixed by a daily seed and every run is recorded as a compact event log. The #1 run becomes a ghost that the next player races in real time, which turns a solo drill into a rivalry the crowd can watch. The same recording powers the slow-motion worst-flick replay, and every click feeds a heatmap on the second screen.
+
 To make it teach rather than just score, each drill records *how* you miss: landing point along the flick direction, tracking lag along the target's velocity, false starts and reaction time on peeks. A small rule set turns the weakest drill into one sentence a coach would say.
 
 Booth readiness comes from the architecture: storage, clock and messaging are ports, so the leaderboard runs on local storage with a BroadcastChannel to the second monitor, and the stats card lives entirely in a QR link fragment. Nothing needs the internet after the first load.
@@ -40,8 +45,8 @@ Record on the booth device it was built for (a Windows or Mac PC with two monito
 
 - **0:00–0:10** Gameplay first: fast flicks, hit sparks, "×10 STREAK". Title: *Clutch Clock: a booth game that makes you better in 90 seconds.*
 - **0:10–0:30** Problem: booth games bore people or need babysitting. Clutch Clock runs itself, teaches a real skill and resets for the next fan.
-- **0:30–1:30** One full run: intro target, Flick, Track, Hold the Angle, results with the tip, initials, scan the QR with a phone and show the card.
-- **1:30–1:55** Turn Wi-Fi off on camera. Second monitor leaderboard updates live and announces the new score.
+- **0:30–1:30** One full run racing the day's ghost: ghost cursor and lead chip during the drills, results with the verdict, the slow-motion worst-flick replay and the tip, initials, scan the QR with a phone and show the card.
+- **1:30–1:55** Turn Wi-Fi off on camera. Second monitor leaderboard updates live, announces the new score, and the crowd heatmap fills in.
 - **1:55–2:25** Booth proof: walk away and it resets; staff menu; frame-time overlay; soak-test chart.
 - **2:25–2:50** How it was built: WebStorm with the run configurations, Junie working on a task, the test suite running green.
 - **2:50–3:00** Repo and play link.

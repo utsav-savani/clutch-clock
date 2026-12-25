@@ -3,6 +3,11 @@
 **A 90-second booth aim trainer that tells you *how* you miss.**
 Three drills (Flick, Track, Hold the Angle), a Clutch Score out of 1000, one plain-language coaching tip, a live offline leaderboard on a second monitor, and a QR stats card fans keep on their phone. No Wi-Fi needed.
 
+Three things that make it more than a reaction test:
+- **Race today's #1 ghost.** Everyone plays the same daily course, so the #1 run is recorded and replayed as a ghost cursor you race live, with a lead/behind chip on the HUD.
+- **"How you missed" replay.** Results replay your worst flick in slow motion: your mouse path, the ideal line, and whether you stopped short or overshot, in pixels.
+- **Crowd heatmap.** The second monitor paints where today's crowd clicks, live, and keeps it through reloads.
+
 Built for **Cloud9 x JetBrains: Sky's The Limit 2026, Category 3 (Event Mini Game)**.
 
 | | |
@@ -65,6 +70,8 @@ tools/soak/ Long-running bot that plays back-to-back runs and logs frame time + 
 ```
 
 - **Deterministic core.** `GameMachine` receives `tick`, `move`, `down`, `up` events and returns `Effect`s (`phase`, `fx`, `saveEntry`…). Given a seed, a run replays exactly. Input events are applied at their real timestamps, so reaction times are not rounded to frames.
+- **Same course for everyone.** `dailySeed(day)` seeds each drill separately and flick targets chain from the previous target, not the cursor, so a recorded run (`replay.ts`, thinned to one move per 16 ms) replays exactly against the next player. `GhostRunner` feeds the recording through a second copy of the drills in lockstep with the live run.
+- **Worst-flick replay.** `missReplay.ts` picks the flick with the biggest error and returns the mouse path relative to the target's spawn, split into along-the-flick and sideways error; the results screen draws it at 0.25× speed.
 - **Diagnosis, not just a score.** For every flick we record where the first click landed relative to the flick direction (overshoot vs. stop short), tracking lag along the target's velocity, and false starts on peeks. `diagnose()` picks the weakest drill and the most specific reason, then shows one sentence.
 - **Offline leaderboard.** One storage key per local day (rolls at midnight by itself), corrupt data is set aside instead of crashing, and the oldest days are pruned if storage fills. The second monitor listens on a `BroadcastChannel`.
 - **Stats card.** 24 bytes, CRC-8 checked, base64url in the URL fragment. The card page decodes it client-side and can save a PNG.
@@ -79,7 +86,7 @@ npm run check       # typecheck + unit + build + e2e
 npm run soak -- --minutes 480   # 8-hour booth soak (needs `npx vite preview --port 4173` running)
 ```
 
-The e2e suite plays real runs with the mouse: the full loop, QR card on a phone viewport, player 2 starting from zero, idle reset, abandon mid-drill, reload persistence, the second-monitor board updating with the network off, the offline service worker, the staff reset and the frame-time overlay, at 1920×1080 and 2560×1080.
+The e2e suite plays real runs with the mouse: the full loop, QR card on a phone viewport, player 2 starting from zero, idle reset, abandon mid-drill, reload persistence, the second-monitor board updating with the network off, the offline service worker, the staff reset, the frame-time overlay, the ghost race against today's #1, the animated worst-flick replay and the live crowd heatmap, at 1920×1080 and 2560×1080.
 
 ## JetBrains tools
 

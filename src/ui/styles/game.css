@@ -811,3 +811,83 @@ body[data-phase='attract'] #arena {
 #arena {
   transition: opacity 0.5s;
 }
+
+/* ── ghost race chip ── */
+.hud .race {
+  position: absolute;
+  right: 2em;
+  top: 8.4em;
+  min-width: 14.8em;
+  padding: 0.6em 0.9em;
+  background: rgba(7, 20, 43, 0.7);
+  border: 1px solid rgba(191, 227, 255, 0.45);
+  color: #bfe3ff;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s var(--ease-out);
+}
+.hud .race.on {
+  opacity: 1;
+  transform: none;
+}
+.hud .race b {
+  display: block;
+  font: 900 2.2em/1.05 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+}
+.hud .race[data-lead='ahead'] b {
+  color: var(--good);
+}
+.hud .race[data-lead='behind'] b {
+  color: var(--signal);
+}
+.hud .race i {
+  font: 700 0.8em/1 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-style: normal;
+}
+
+/* ── results: ghost verdict + miss replay ── */
+.verdict {
+  margin-top: 0.8em;
+  font: 700 1.1em/1.3 var(--mono);
+  color: #bfe3ff;
+}
+.verdict[data-win='1'] {
+  color: var(--good);
+}
+.miss {
+  margin-top: 0.4em;
+  background: rgba(7, 20, 43, 0.55);
+  border: 1px solid var(--glass-line);
+  padding: 0.8em 0.9em 0.6em;
+}
+.miss-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  margin-bottom: 0.5em;
+}
+.miss-label {
+  font: 900 1.4em/1 var(--display);
+  text-transform: uppercase;
+  color: var(--signal-2);
+}
+.miss-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 640 / 300;
+  height: auto;
+}
+.rows {
+  gap: 1.1em !important;
+}
+.today .ghostline {
+  margin: -0.2em 0 0.6em;
+  font: 700 0.95em/1.3 var(--mono);
+  color: #bfe3ff;
+}
