@@ -9,7 +9,8 @@ export function flickSpeedFactor(timeMs: number, cfg: ScoringConfig): number {
   return inverseLerp(cfg.flickSlowMs, cfg.flickFastMs, timeMs);
 }
 
-export function scoreFlick(r: FlickResult, cfg: ScoringConfig): FlickStats {
+/** `durationMs` scales the par so short (quick-mode) drills score on the same scale. */
+export function scoreFlick(r: FlickResult, cfg: ScoringConfig, durationMs = 30_000): FlickStats {
   let points = 0;
   let hits = 0;
   let misclicks = 0;
@@ -31,7 +32,7 @@ export function scoreFlick(r: FlickResult, cfg: ScoringConfig): FlickStats {
   points -= misclicks * cfg.flickMisclickPenalty;
   const clicks = hits + misclicks;
   return {
-    sub: toSub(points / cfg.flickPar),
+    sub: toSub(points / (cfg.flickPar * (durationMs / 30_000))),
     hits,
     targets: r.targets.length,
     clicks,

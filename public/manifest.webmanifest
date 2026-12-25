@@ -1,0 +1,11 @@
+{
+  "name": "Clutch Clock",
+  "short_name": "Clutch Clock",
+  "description": "A 90-second booth aim trainer that tells you how you miss.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07142B",
+  "theme_color": "#07142B",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

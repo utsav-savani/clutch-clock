@@ -1,0 +1,327 @@
+import './fonts';
+import './styles/game.css';
+import { Autoplay } from '../app/autoplay';
+import { GameController } from '../app/controller';
+import type { Clock } from '../app/ports';
+import { Viewport } from '../app/viewport';
+import { GameMachine } from '../domain/machine';
+import type { Effect, MachineEvent, MachineView } from '../domain/machine';
+import type { Vec2 } from '../domain/math';
+import { Synth } from '../infra/audio';
+import { broadcastBus } from '../infra/broadcastBus';
+import { browserStore } from '../infra/browserStore';
+import { qrSvg } from '../infra/qr';
+import { readSettings } from '../infra/settings';
+import { $ } from './dom';
+import { ArenaRenderer, COLORS } from './render/arena';
+import { Sky } from './render/sky';
+import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
+import { h } from './dom';
+
+const settings = readSettings(location.search, location.origin, location.pathname);
+const cfg = settings.config;
+
+// ── adapters ──────────────────────────────────────────────
+const clock: Clock = { now: () => Date.now(), tzOffsetMinutes: () => -new Date().getTimezoneOffset() };
+const store = browserStore();
+const bus = broadcastBus();
+const synth = new Synth();
+synth.muted = settings.mute;
+let seedCounter = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+const controller = new GameController({
+  config: cfg,
+  store,
+  clock,
+  bus,
+  seed: () => settings.seed ?? (seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0),
+  cardBaseUrl: settings.cardBaseUrl,
+});
+
+// Attract-mode ghost: a bot plays a silent demo run behind the title screen.
+let demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
+let demoBot = new Autoplay({ reactionMs: 260, jitter: 8, seed: 5 });
+
+// ── DOM ───────────────────────────────────────────────────
+const app = $<HTMLElement>(document, '#app');
+const ui = $<HTMLElement>(document, '#ui');
+const skyCanvas = $<HTMLCanvasElement>(document, '#sky');
+const arenaCanvas = $<HTMLCanvasElement>(document, '#arena');
+const sky = new Sky(skyCanvas);
+const arena = new ArenaRenderer(arenaCanvas);
+arena.setHoldAngles(cfg.hold.angles);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+arena.reducedMotion = reduced.matches;
+
+const attract = new AttractScreen();
+const brief = new BriefScreen();
+const hud = new Hud();
+const toast = new Toast();
+const perf = h('div.perf', { 'data-testid': 'perf' });
+const results = new ResultsScreen({
+  save: (initials) => {
+    synth.play('save');
+    controller.input({ type: 'initials', initials });
+  },
+  next: () => {
+    synth.play('ui');
+    controller.input({ type: 'next' });
+  },
+  ui: () => synth.play('ui'),
+});
+const staff = new StaffPanel({
+  resetBoard: () => {
+    controller.staffResetBoard();
+    attract.setBoard(controller.leaderboard().top(5));
+    toast.show("Today's leaderboard was reset (a copy was archived)");
+  },
+  hardReset: () => controller.input({ type: 'staffReset' }),
+  openBoard: () => {
+    const w = window.open('./board.html', 'clutch-board', 'popup,width=1280,height=720');
+    if (!w) toast.show('Pop-up blocked: open board.html in a second window');
+  },
+  togglePerf: () => perf.classList.toggle('on'),
+  toggleMute: () => (synth.muted = !synth.muted),
+  exportBoard: () => {
+    const b = controller.leaderboard();
+    const blob = new Blob([JSON.stringify(b.toJSON(), null, 2)], { type: 'application/json' });
+    const a = h<'a'>('a', { href: URL.createObjectURL(blob), download: `clutch-clock-${b.day}.json` });
+    a.click();
+  },
+  reload: (params) => {
+    location.search = params;
+  },
+});
+ui.append(attract.el, introScreen(), brief.el, hud.el, results.el, staff.el, perf, toast.el);
+attract.setBoard(controller.leaderboard().top(5));
+
+// ── viewport ──────────────────────────────────────────────
+let vp = new Viewport(innerWidth, innerHeight);
+function resize(): void {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  vp = new Viewport(innerWidth, innerHeight);
+  sky.resize(innerWidth, innerHeight, dpr);
+  arena.resize(innerWidth, innerHeight, dpr);
+}
+addEventListener('resize', resize);
+resize();
+
+// ── input ─────────────────────────────────────────────────
+let lastFrame = performance.now();
+const toArena = (e: PointerEvent): Vec2 => vp.toArena({ x: e.clientX, y: e.clientY });
+
+/** Advance the game to the exact moment of the input event, so reaction times aren't rounded to frames. */
+function catchUp(e: Event): void {
+  const t = e.timeStamp;
+  if (t > lastFrame) {
+    controller.step(t - lastFrame);
+    lastFrame = t;
+  }
+}
+
+function send(ev: MachineEvent): void {
+  controller.input(ev);
+}
+
+app.addEventListener('pointermove', (e) => {
+  const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+  const last = evs.length ? evs[evs.length - 1]! : e;
+  send({ type: 'move', pos: toArena(last) });
+  sky.parallax = { x: (e.clientX / innerWidth - 0.5) * 2, y: (e.clientY / innerHeight - 0.5) * 2 };
+});
+app.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  synth.unlock();
+  if ((e.target as HTMLElement).closest('button')) return;
+  if (staff.open) return;
+  catchUp(e);
+  app.setPointerCapture?.(e.pointerId);
+  send({ type: 'down', pos: toArena(e) });
+});
+app.addEventListener('pointerup', (e) => {
+  catchUp(e);
+  send({ type: 'up', pos: toArena(e) });
+});
+app.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyS') {
+    e.preventDefault();
+    staff.toggle();
+  }
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') {
+    e.preventDefault();
+    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  }
+});
+addEventListener('blur', () => send({ type: 'up', pos: controller.view().cursor }));
+
+// ── effects → juice & sound ───────────────────────────────
+const pan = (x: number) => (x / 1600) * 2 - 1;
+
+function director(effects: Effect[], audible: boolean): void {
+  for (const e of effects) {
+    if (e.type === 'fx') {
+      const ev = e.event;
+      if (ev.type === 'hit') {
+        const fast = ev.timeMs < (e.drill === 'hold' ? 260 : 380);
+        arena.fx.burst(ev.pos.x, ev.pos.y, e.drill === 'intro' ? 36 : 16, fast ? COLORS.signal2 : COLORS.cream);
+        arena.fx.burst(ev.pos.x, ev.pos.y, 8, COLORS.signal, 420);
+        arena.fx.ring(ev.pos.x, ev.pos.y, 30, fast ? 140 : 100, COLORS.cream, 0.35, 5);
+        if (e.drill !== 'intro') arena.fx.popup(ev.pos.x, ev.pos.y - 40, `${Math.round(ev.timeMs)}ms`, fast ? COLORS.signal2 : COLORS.cream, fast ? 40 : 32);
+        arena.kick(e.drill === 'intro' ? 8 : 3);
+        sky.flash = Math.min(1, sky.flash + 0.6);
+        if (audible) synth.play(ev.quality > 0.75 && fast ? 'perfect' : 'hit', pan(ev.pos.x), Math.min(1, ev.quality + 0.2));
+        if (audible && e.drill === 'hold' && ev.timeMs < 250) hud.callout('Clutch!');
+      } else if (ev.type === 'miss') {
+        arena.fx.ring(ev.pos.x, ev.pos.y, 4, 26, COLORS.bad, 0.3, 3);
+        if (audible) synth.play('miss', pan(ev.pos.x));
+      } else if (ev.type === 'expire') {
+        arena.fx.ring(ev.pos.x, ev.pos.y, 38, 12, COLORS.bad, 0.3, 4);
+        arena.fx.popup(ev.pos.x, ev.pos.y - 30, 'TOO SLOW', COLORS.bad, 26);
+        if (audible) synth.play('expire', pan(ev.pos.x));
+      } else if (ev.type === 'falseStart') {
+        arena.fx.popup(ev.pos.x, ev.pos.y - 30, 'TOO EARLY', COLORS.bad, 34);
+        arena.kick(5);
+        if (audible) synth.play('falseStart', pan(ev.pos.x));
+      } else if (ev.type === 'spawn' && e.drill === 'hold') {
+        if (audible) synth.play('peek', pan(ev.pos.x));
+      } else if (ev.type === 'engage' || ev.type === 'disengage') {
+        if (audible) synth.setHum(ev.type === 'engage');
+      }
+    } else if (e.type === 'countdown') {
+      if (audible) synth.play('countdown');
+    } else if (e.type === 'phase' && audible) {
+      if (e.to === 'brief') {
+        brief.reset();
+        synth.play('brief');
+      }
+      if (e.to === 'flick' || e.to === 'track' || e.to === 'hold') synth.play('go');
+      if ((e.from === 'flick' || e.from === 'track' || e.from === 'hold') && e.to !== 'attract') {
+        synth.play('buzzer');
+        arena.kick(6);
+      }
+      if (e.from === 'track') synth.setHum(false);
+      if (e.to === 'results') setTimeout(() => synth.play('results'), 350);
+      if (e.to === 'attract') {
+        synth.setHum(false);
+        attract.setBoard(controller.leaderboard().top(5));
+        results.setQr(null);
+        arena.fx.clear();
+        demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
+        demoBot = new Autoplay({ reactionMs: 260, jitter: 8, seed: (Math.random() * 1000) | 0 });
+      }
+      if (e.to === 'intro') arena.fx.clear();
+    }
+    if (audible && e.type === 'fx' && e.event.type === 'hit' && e.drill === 'flick') {
+      const s = controller.view().hud.streak;
+      if (s === 5 || s === 10 || s === 20 || s === 30) hud.callout(`×${s} streak`);
+    }
+  }
+}
+
+controller.onEffects((effects) => {
+  director(effects, true);
+  if (effects.some((e) => e.type === 'saveEntry')) {
+    const link = controller.cardLink();
+    results.setQr(link ? qrSvg(link) : null);
+    attract.setBoard(controller.leaderboard().top(5));
+  }
+});
+
+// Second screen asked for the board: the controller answers via the bus; nothing else to do here.
+bus.subscribe(() => undefined);
+
+// ── frame loop ────────────────────────────────────────────
+const frameTimes = new Float32Array(240);
+let frameIdx = 0;
+let demoT = 0;
+
+function moodFor(v: MachineView): [number, number] {
+  switch (v.phase) {
+    case 'attract':
+      return [0, 0];
+    case 'intro':
+      return [0.35, 0];
+    case 'brief':
+      return [0.6, 0];
+    case 'results':
+      return [0.35, 1];
+    default:
+      return [1, 0];
+  }
+}
+
+function stepDemo(dt: number): MachineView {
+  if (demo.phase === 'attract') demo.dispatch({ type: 'down', pos: { x: 800, y: 450 } });
+  for (const ev of demoBot.act(demo.view(), dt)) director(demo.dispatch(ev), false);
+  director(demo.dispatch({ type: 'tick', dtMs: dt }), false);
+  if (demo.phase === 'results') {
+    demo.dispatch({ type: 'staffReset' });
+    demoBot = new Autoplay({ reactionMs: 240 + Math.random() * 120, jitter: 8, seed: (Math.random() * 1000) | 0 });
+  }
+  return demo.view();
+}
+
+function frame(now: number): void {
+  const dt = Math.min(100, Math.max(0, now - lastFrame));
+  lastFrame = now;
+  controller.step(dt);
+  const v = controller.view();
+  if (document.body.dataset.phase !== v.phase) document.body.dataset.phase = v.phase;
+
+  let drawView = v;
+  let drawVp = vp;
+  let clip: { x: number; y: number; w: number; h: number } | undefined;
+  if (v.phase === 'attract') {
+    demoT += dt;
+    drawView = stepDemo(dt);
+    attract.tick(clock.now());
+    const r = attract.demoRect();
+    if (r) {
+      clip = r;
+      drawVp = new Viewport(r.w, r.h, r.x, r.y);
+    }
+  }
+  if (v.phase === 'brief') {
+    brief.update(v);
+    hud.update(v);
+  }
+  if (v.phase === 'flick' || v.phase === 'track' || v.phase === 'hold') hud.update(v);
+  if (v.phase === 'results') results.update(v, now, controller.provisionalRank());
+
+  const [mood, warm] = moodFor(v);
+  sky.setMood(mood, warm);
+  sky.render(now / 1000, dt / 1000);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  arena.render(drawView, drawVp, dpr, dt / 1000, clip);
+
+  frameTimes[frameIdx++ % frameTimes.length] = dt;
+  if (perf.classList.contains('on') && frameIdx % 15 === 0) {
+    const sorted = Array.from(frameTimes).filter((x) => x > 0).sort((a, b) => a - b);
+    const p = (q: number) => sorted[Math.floor(q * (sorted.length - 1))]?.toFixed(1) ?? '-';
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    perf.textContent = `frame p50 ${p(0.5)}ms  p95 ${p(0.95)}ms  p99 ${p(0.99)}ms\n${mem ? `heap ${(mem.usedJSHeapSize / 1048576).toFixed(1)} MB` : ''}  phase ${v.phase}`;
+  }
+  if (staff.open && frameIdx % 30 === 0) {
+    const b = controller.leaderboard();
+    staff.setMeta(`Day ${b.day} · ${b.size} scores saved\nDays kept: ${controller.boards.history().length}\nMode: ${settings.quick ? 'quick' : 'normal'}${settings.big ? ' · big targets' : ''}`);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ── test hook (only with ?test=1) ─────────────────────────
+if (settings.test) {
+  (window as unknown as { __cc: unknown }).__cc = {
+    view: () => controller.view(),
+    toScreen: (p: Vec2) => vp.toScreen(p),
+    cardLink: () => controller.cardLink(),
+    board: () => controller.leaderboard().top(10),
+    frameTimes: () => Array.from(frameTimes),
+    demo: () => demo.view(),
+  };
+}
+
+// ── offline: cache the whole game after first load ────────
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}

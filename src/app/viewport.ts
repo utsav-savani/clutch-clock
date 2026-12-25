@@ -10,10 +10,12 @@ export class Viewport {
   constructor(
     readonly width: number,
     readonly height: number,
+    originX = 0,
+    originY = 0,
   ) {
     this.scale = Math.min(width / ARENA.width, height / ARENA.height);
-    this.offsetX = (width - ARENA.width * this.scale) / 2;
-    this.offsetY = (height - ARENA.height * this.scale) / 2;
+    this.offsetX = originX + (width - ARENA.width * this.scale) / 2;
+    this.offsetY = originY + (height - ARENA.height * this.scale) / 2;
   }
 
   toArena(p: Vec2): Vec2 {

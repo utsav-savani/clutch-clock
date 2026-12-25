@@ -1,0 +1,67 @@
+/* Clutch Clock design tokens: "sky arena broadcast".
+   Daylight stratosphere + editorial condensed type + one hot signal colour. */
+
+:root {
+  --ink: #07142b;
+  --ink-2: #0e2347;
+  --cobalt: #0b2f7a;
+  --azure: #2f8cff;
+  --haze: #cfe9ff;
+  --cream: #f4efe6;
+  --signal: #ff5a1f;
+  --signal-2: #ffb020;
+  --good: #36e2a1;
+  --bad: #ff3b5c;
+  --glass: rgba(7, 20, 43, 0.62);
+  --glass-line: rgba(244, 239, 230, 0.18);
+
+  --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --chamfer: 14px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snap: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--mono);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+.chamfer {
+  clip-path: polygon(var(--chamfer) 0, 100% 0, 100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, 0 100%, 0 var(--chamfer));
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(-55deg, currentColor 0 3px, transparent 3px 9px);
+}
+
+.label {
+  font: 700 12px/1 var(--mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

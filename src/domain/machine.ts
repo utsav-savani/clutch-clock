@@ -347,7 +347,7 @@ export class GameMachine {
 
   private summarize(): RunSummary {
     const s = this.cfg.scoring;
-    const flick = scoreFlick(this.flickRes ?? { kind: 'flick', targets: [] }, s);
+    const flick = scoreFlick(this.flickRes ?? { kind: 'flick', targets: [] }, s, this.cfg.flick.durationMs);
     const track = scoreTrack(this.trackRes ?? { kind: 'track', durationMs: 0, onTargetMs: 0, meanSignedLag: 0, meanOffDistance: 0 }, s);
     const hold = scoreHold(this.holdRes ?? { kind: 'hold', peeks: [], falseStarts: 0 }, s);
     const stats: RunStats = { flick, track, hold };

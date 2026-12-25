@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07142B" />
+    <meta name="description" content="Clutch Clock: a 90-second booth aim trainer. Three drills, a Clutch Score and one tip on how you miss." />
+    <title>Clutch Clock</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+  </head>
+  <body data-phase="attract">
+    <main id="app" aria-label="Clutch Clock game">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <canvas id="arena" aria-hidden="true"></canvas>
+      <div id="ui"></div>
+    </main>
+    <script type="module" src="./src/ui/main.ts"></script>
+  </body>
+</html>

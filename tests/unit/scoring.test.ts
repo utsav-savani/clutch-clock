@@ -122,3 +122,10 @@ describe('tiers', () => {
     expect(new Set(order).size).toBe(5);
   });
 });
+
+describe('flick par scales with drill length', () => {
+  it('a 6-second quick drill with a fifth of the hits scores like a full 30-second drill', () => {
+    const t = (n: number) => ({ kind: 'flick' as const, targets: Array.from({ length: n }, () => flickTarget(true, 500)) });
+    expect(scoreFlick(t(10), cfg, 6000).sub).toBe(scoreFlick(t(50), cfg, 30000).sub);
+  });
+});
