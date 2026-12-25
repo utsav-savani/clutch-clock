@@ -18,7 +18,10 @@ import { Sky } from './render/sky';
 import { drawMissReplay } from './render/missReplay';
 import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
 import { h } from './dom';
-import { SKINS, newlyUnlocked, resolveSkin } from '../domain/skins';
+import { SKINS, isUnlocked, newlyUnlocked, resolveSkin } from '../domain/skins';
+import { NoStore, parseMonetize, rotate } from '../app/monetize';
+import type { MonetizeConfig } from '../app/monetize';
+import { ShopPanel } from './shop';
 import { paletteFor } from './skins/palettes';
 import { PRO_CLUTCHES } from '../app/proClutches';
 import { REAL_CLUTCH_DEFAULTS, RealClutchRun, pickClutch } from '../domain/realClutch';
@@ -118,11 +121,50 @@ if (!skinChoice) {
   }
 }
 const bestToday = () => controller.leaderboard().top(1)[0]?.score ?? 0;
+// Sponsor slots and the skins shop (placeholders until a real ad network or store is plugged in).
+const skinStore = new NoStore(store);
+let monetize: MonetizeConfig = parseMonetize(null);
+fetch('./monetize.json')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => {
+    monetize = parseMonetize(j);
+    applySkin();
+  })
+  .catch(() => undefined);
+const shop = new ShopPanel((id) => {
+  synth.play('ui');
+  void skinStore.buy(id).then((r) => {
+    if (r === 'bought') {
+      applySkin();
+      shop.open(shopItems());
+    } else shop.say(r === 'cancelled' ? 'Purchase cancelled.' : 'Purchases aren’t switched on yet. This is where the store will take payment.');
+  });
+});
+ui.append(shop.el);
+function shopItems() {
+  const best = bestToday();
+  const owned = skinStore.owned();
+  return SKINS.filter((k) => k.unlockAt > 0).map((k) => ({
+    id: k.id,
+    name: k.name,
+    blurb: k.blurb,
+    swatch: paletteFor(k.id).swatch,
+    unlockAt: k.unlockAt,
+    status: owned.has(k.id) ? ('owned' as const) : best >= k.unlockAt ? ('open' as const) : ('locked' as const),
+    price: monetize.prices[k.id] ?? null,
+  }));
+}
+attract.onShop(() => {
+  synth.unlock();
+  synth.play('ui');
+  shop.open(shopItems());
+});
 let knownBest = bestToday();
 function applySkin(): void {
   const best = bestToday();
   knownBest = best;
-  const id = resolveSkin(skinChoice, best);
+  const owned = skinStore.owned();
+  const id = resolveSkin(skinChoice, best, owned);
   const pal = paletteFor(id);
   sky.setColors(pal.sky);
   arena.setPalette(pal);
@@ -130,7 +172,7 @@ function applySkin(): void {
   document.documentElement.style.setProperty('--signal', pal.css.signal);
   document.documentElement.style.setProperty('--signal-2', pal.css.signal2);
   attract.setSkins(
-    SKINS.map((k) => ({ ...k, unlocked: best >= k.unlockAt, selected: k.id === id, swatch: paletteFor(k.id).swatch })),
+    SKINS.map((k) => ({ ...k, unlocked: isUnlocked(k.id, best, owned), selected: k.id === id, swatch: paletteFor(k.id).swatch })),
     (pick) => {
       skinChoice = pick;
       try {
@@ -245,7 +287,7 @@ app.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   synth.unlock();
   if ((e.target as HTMLElement).closest('button')) return;
-  if (staff.open) return;
+  if (staff.open || shop.isOpen) return;
   if (rc) {
     if (rc.doneAt !== null) rc.doneAt = performance.now();
     rcEffects(rc.run.down(toArena(e)), performance.now());
@@ -446,6 +488,10 @@ function frame(now: number): void {
       clip = r;
       drawVp = new Viewport(r.w, r.h, r.x, r.y);
     }
+  }
+  if (frameIdx % 20 === 0) {
+    attract.sponsor.set(rotate(monetize.sponsors, 'attract', now, 8000));
+    results.sponsor.set(rotate(monetize.sponsors, 'results', now, 8000));
   }
   if (v.phase === 'brief') {
     brief.update(v);

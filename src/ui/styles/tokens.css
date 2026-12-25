@@ -65,3 +65,62 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── sponsor slots (shared by the game and the second screen) ── */
+.ad {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.55em 0.9em;
+  background: rgba(7, 20, 43, 0.55);
+  border: 1px solid var(--glass-line);
+  color: var(--cream);
+}
+.ad[data-placeholder='1'] {
+  border-style: dashed;
+  border-color: rgba(244, 239, 230, 0.35);
+  background: rgba(7, 20, 43, 0.35);
+}
+.ad.swap {
+  animation: adIn 0.6s var(--ease-out);
+}
+@keyframes adIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.ad-img {
+  height: 2.6em;
+  width: auto;
+  object-fit: contain;
+}
+.ad-img[hidden] {
+  display: none;
+}
+.ad-text {
+  display: grid;
+  gap: 0.15em;
+  min-width: 0;
+}
+.ad-tag {
+  font: 700 0.62em/1 var(--mono);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.ad-head {
+  font: 900 1.15em/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-sub {
+  font: 700 0.72em/1.2 var(--mono);
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

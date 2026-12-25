@@ -6,8 +6,10 @@
  * the hackathon only), so a build without it simply has no Real Clutch mode.
  */
 import { parseClutches } from '../domain/realClutch';
+import { ADS_LIVE } from './monetize';
 import type { ProClutch } from '../domain/realClutch';
 
 const found = import.meta.glob('../../local-data/clutches.json', { eager: true, import: 'default' });
 
-export const PRO_CLUTCHES: readonly ProClutch[] = parseClutches(Object.values(found)[0] ?? null);
+// GRID data may not be used commercially, so a build with real ads gets no Real Clutch.
+export const PRO_CLUTCHES: readonly ProClutch[] = ADS_LIVE ? [] : parseClutches(Object.values(found)[0] ?? null);

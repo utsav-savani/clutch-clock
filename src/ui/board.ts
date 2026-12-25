@@ -1,3 +1,6 @@
+import { parseMonetize, rotate } from '../app/monetize';
+import type { SponsorCreative } from '../app/monetize';
+import { SponsorView } from './ads';
 import './fonts';
 import './styles/board.css';
 import { LeaderboardService } from '../app/leaderboardService';
@@ -32,6 +35,13 @@ const live = h('section.b-live.idle.chamfer', {}, h('div.label', {}, 'Now playin
 const who = h('div.who');
 const score = h('div.score');
 const what = h('div.what');
+// Sponsor slot (placeholder until public/monetize.json lists sponsors).
+const sponsor = new SponsorView('board');
+let sponsors: SponsorCreative[] = [];
+fetch('./monetize.json')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => (sponsors = parseMonetize(j).sponsors))
+  .catch(() => undefined);
 const heatCanvas = h<'canvas'>('canvas.heat', { width: 800, height: 450, 'data-testid': 'heatmap' });
 const heatStats = h('span.heat-stats', { 'data-testid': 'heat-stats' }, '0 clicks');
 const announce = h('div.announce', { 'data-testid': 'announce' }, h('div.card', {}, who, score, what));
@@ -44,6 +54,7 @@ root.append(
     {},
     live,
     h('section.b-heat.chamfer', {}, h('div.b-heat-head', {}, h('span.label', {}, "Where today's crowd clicks"), heatStats), heatCanvas),
+    sponsor.el,
   ),
   h('footer.b-foot', {}, h('span', {}, 'Scores live on this machine'), h('span.ok', {}, '● Works with Wi-Fi off'), h('span', {}, 'Resets at local midnight')),
 );
@@ -226,6 +237,7 @@ function frame(now: number): void {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   sky.setMood(0.2, 0.15);
+  sponsor.set(rotate(sponsors, 'board', now, 8000));
   sky.render(now / 1000, dt);
   fx.step(dt);
   bctx.clearRect(0, 0, innerWidth, innerHeight);

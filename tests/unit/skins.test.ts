@@ -37,3 +37,16 @@ describe('skins', () => {
     expect(() => skinById('nope')).toThrow();
   });
 });
+
+describe('skins you own', () => {
+  it('an owned skin can be worn even before the booth unlocks it', () => {
+    const owned = new Set(['gold']);
+    expect(isUnlocked('gold', 0, owned)).toBe(true);
+    expect(resolveSkin('gold', 0, owned)).toBe('gold');
+    expect(unlockedSkins(0, owned).map((s) => s.id)).toEqual(['sky', 'gold']);
+  });
+
+  it('owning an unknown id changes nothing', () => {
+    expect(resolveSkin('nope', 0, new Set(['nope']))).toBe(DEFAULT_SKIN);
+  });
+});

@@ -247,3 +247,9 @@ canvas.heat {
   height: 100%;
   object-fit: contain;
 }
+
+.b-side .ad-board {
+  flex: none;
+  margin-top: 1em;
+  font-size: 1.1em;
+}

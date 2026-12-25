@@ -3,6 +3,7 @@ import type { MachineView } from '../domain/machine';
 import type { DrillKind } from '../domain/results';
 import { cycleLetter, INITIALS_ALPHABET } from '../domain/initials';
 import { $, fmtClock, h, setText } from './dom';
+import { SponsorView } from './ads';
 
 export interface SkinChoice {
   id: string;
@@ -29,6 +30,8 @@ export class AttractScreen {
   private readonly demoLabel: HTMLElement;
   private readonly ghostLine = h('div.ghostline', { 'data-testid': 'ghost-line' });
   private readonly skins = h('div.skins', { 'data-testid': 'skins' });
+  readonly sponsor = new SponsorView('attract');
+  private shopHandler: () => void = () => undefined;
   private readonly pro = h('div.procard.chamfer', { 'data-testid': 'pro-card', hidden: true });
 
   constructor() {
@@ -39,7 +42,7 @@ export class AttractScreen {
     this.el = h(
       'section.screen.attract',
       { 'data-testid': 'attract' },
-      h('header.brandbar', {}, h('span.mark', {}, ''), 'CLUTCH CLOCK', h('span.label', {}, 'Booth edition'), this.now),
+      h('header.brandbar', {}, h('span.mark', {}, ''), 'CLUTCH CLOCK', h('span.label', {}, 'Booth edition'), this.now, this.sponsor.el),
       h(
         'div.hero',
         {},
@@ -64,7 +67,7 @@ export class AttractScreen {
    */
   setSkins(items: readonly SkinChoice[], onPick: (id: string) => void): void {
     this.skins.replaceChildren(
-      h('div.skins-head', {}, h('span.label', {}, 'Skins'), h('span.label.dim', {}, 'The whole booth unlocks them together')),
+      h('div.skins-head', {}, h('span.label', {}, 'Skins'), h('span.label.dim', {}, 'The whole booth unlocks them together'), this.shopButton()),
       h(
         'div.skins-row',
         {},
@@ -104,6 +107,19 @@ export class AttractScreen {
       h('div.pro-text', {}, h('span.label', {}, 'Real Clutch · from real pro match data'), h('b', {}, `Can you match ${info.who}?`), h('small', {}, info.context)),
       play,
     );
+  }
+
+  onShop(fn: () => void): void {
+    this.shopHandler = fn;
+  }
+
+  private shopButton(): HTMLElement {
+    const b = h('button.shop-open', { 'data-testid': 'shop-open' }, 'Shop');
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.shopHandler();
+    });
+    return b;
   }
 
   setGhost(g: { initials: string; score: number } | null): void {
@@ -288,6 +304,7 @@ export class ResultsScreen {
   private readonly tip = h('p', { 'data-testid': 'tip' });
   private readonly rows: Record<DrillKind, HTMLElement>;
   private readonly claim: HTMLElement;
+  readonly sponsor = new SponsorView('results');
   private readonly chars: HTMLElement[] = [];
   private letters = ['A', 'A', 'A'];
   private readonly rank = h('div.rank', { 'data-testid': 'rank' });
@@ -347,7 +364,7 @@ export class ResultsScreen {
       { 'data-testid': 'results' },
       h('div.col', {}, h('div.label', {}, 'Clutch score'), this.big, h('div.tier', {}, h('span.label', {}, 'Tier'), this.tier), this.verdict, h('div.tip.chamfer', {}, h('div.label', {}, "Coach's tip"), this.tip)),
       h('div.col.rows', {}, ...Object.values(this.rows), this.missBox),
-      this.claim,
+      h('div.rightcol', {}, this.claim, this.sponsor.el),
       this.advance,
     );
   }
@@ -370,7 +387,10 @@ export class ResultsScreen {
       this.missBox.style.display = s.miss ? '' : 'none';
       if (s.miss) {
         const a = Math.round(s.miss.along);
-        setText(this.missLabel, a > 6 ? `Overshot by ${a}` : a < -6 ? `Stopped ${-a} short` : `Off by ${Math.round(Math.hypot(s.miss.along, s.miss.lateral))} sideways`);
+        {
+          const off = Math.round(Math.hypot(s.miss.along, s.miss.lateral));
+          setText(this.missLabel, a > 6 ? `Overshot by ${a}` : a < -6 ? `Stopped ${-a} short` : off >= 3 ? `Off by ${off} sideways` : 'Dead on, even your worst');
+        }
       }
       setText(this.tier, s.tier.name);
       setText(this.tip, s.tip.text);

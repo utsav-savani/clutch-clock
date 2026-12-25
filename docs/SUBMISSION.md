@@ -10,6 +10,7 @@ Category: **Category 3: Event Mini Game.**
 
 Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. One session is three 30-second drills, then a results screen, about two minutes in total, so the line keeps moving.
 
+- **Real Clutch, from official GRID pro match data:** the booth features a real clutch round by a Cloud9 player each day, such as a 1v4 won in a real VCT Americas match. Raiders appear in the pro's real kill order and rhythm, standing where the pro's enemies stood. A ring around each one runs down to the moment the pro got that kill, and the results compare every kill with the pro's. No other booth game can tell you that you beat a real pro's pace.
 - **A cast of original characters:** Zap the storm imp (Flick), Swift the bird-drone (Track), helmeted Raiders who lean out from cover (Hold the Angle), Nimbus the friendly first target, and Wisp, the ghost of today's #1. They blink, watch your mouse and react to their timers, and each body sits inside its hit area.
 - **Skins the whole booth unlocks together:** five complete looks (Clear Sky, Sunset Storm, Neon Night, Ink Sketch, Cloudbreaker Gold). Each opens for every player once anyone reaches that tier's score today, so one great run rewards the whole line.
 - **Flick:** snap to storm imps before their ring runs out. Every click is measured against the flick direction, so the game knows whether you overshoot or stop short.
@@ -36,6 +37,8 @@ The brief asks for a fast, fun booth game that needs no tutorial, resets cleanly
 
 We started from the booth's constraints, not the game: a stranger walks up, has two minutes, and leaves; staff are busy; the network is unreliable. So the whole booth loop is one deterministic state machine (attract → intro → three drills → results → attract) written test-first in plain TypeScript with no browser dependencies. Every rule a judge cares about (sessions under three minutes, idle reset, abandon mid-drill, player 2 starting with zero state) is a unit test, and a Playwright suite plays full runs with a real mouse to prove it end to end. A soak script runs the bot back to back for hours and logs frame time and memory.
 
+Real Clutch uses the hackathon's GRID data the way a fan would want: not as stats on a screen, but as a round you can play. A small extractor finds rounds where a Cloud9 player was last alive against two or more enemies and won, keeps each kill's timing, bearing and distance, and the game turns that into a playable timeline. The data itself never enters the repo, as the GRID licence requires.
+
 To give the booth a reason to come back, the day's course is fixed by a daily seed and every run is recorded as a compact event log. The #1 run becomes a ghost that the next player races in real time, which turns a solo drill into a rivalry the crowd can watch. The same recording powers the slow-motion worst-flick replay, and every click feeds a heatmap on the second screen.
 
 To make it teach rather than just score, each drill records *how* you miss: landing point along the flick direction, tracking lag along the target's velocity, false starts and reaction time on peeks. A small rule set turns the weakest drill into one sentence a coach would say.
@@ -49,6 +52,7 @@ Record on the booth device it was built for (a Windows or Mac PC with two monito
 - **0:10–0:30** Problem: booth games bore people or need babysitting. Clutch Clock runs itself, teaches a real skill and resets for the next fan.
 - **0:30–1:30** One full run racing the day's ghost: ghost cursor and lead chip during the drills, results with the verdict, the slow-motion worst-flick replay and the tip, initials, scan the QR with a phone and show the card.
 - **1:30–1:55** Turn Wi-Fi off on camera. Second monitor leaderboard updates live, announces the new score, and the crowd heatmap fills in.
+- **(fits in 1:30–1:55)** Real Clutch: press Play it on today's pro clutch, take the duels, show the out-clutched result and the per-kill comparison.
 - **1:55–2:25** Booth proof: walk away and it resets; staff menu; frame-time overlay; soak-test chart.
 - **2:25–2:50** How it was built: WebStorm with the run configurations, Junie working on a task, the test suite running green.
 - **2:50–3:00** Repo and play link.
@@ -73,4 +77,5 @@ Publish `BUILD_DIARY.md` plus a short write-up (repo `docs/` page or blog post) 
 - [ ] Demo video under 3 minutes, public on YouTube, filmed on the booth device
 - [ ] Category 3 selected
 - [ ] Bonus link (optional)
+- [ ] Decide on the Real Clutch excerpt in the demo build: set the repo variable `GRID_EXCERPT=1` to include it. The GRID licence allows only small excerpts needed to show the project, never committed; keep `VITE_ADS_LIVE` off while it is in
 - [ ] Submitted before Wed Jan 13, 2027, 12:30 AM IST

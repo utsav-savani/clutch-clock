@@ -30,6 +30,38 @@ Built for **Cloud9 x JetBrains: Sky's The Limit 2026, Category 3 (Event Mini Gam
 | Teaches | Flick shots (snap and stop), smooth tracking, pre-aim and reaction time |
 | Booth-ready | Auto-reset on idle, clean state between players, staff menu, daily leaderboard roll at local midnight, works offline |
 
+## Real Clutch: play a real pro's clutch
+
+Real Clutch rebuilds real clutch rounds from the **official GRID match data** that the hackathon provides: rounds where a Cloud9 player was the last one alive against two or more enemies, killed every one of them and won.
+
+- Enemies come in the pro's real kill order and rhythm, and stand where the pro's enemies stood: the real bearing from the pro sets left or right, the real distance sets height and size.
+- Each raider has a ring that runs down to the moment the pro got that kill. Beat every one and you out-clutch the pro; let one live too long and the other team takes the round.
+- Waits longer than 2.5 s in the real round are shortened, and near-instant kills get a 0.55 s floor, so the beat stays the pro's but stays playable. The results screen says so.
+
+**The data stays out of this repo.** GRID's data is licensed only for building this hackathon project: no redistribution, no commercial use, never committed. So:
+
+```bash
+# 1. Clone the official data next to this project (Cloud9's VCT Americas matches are enough)
+git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../stl-hackathon-2026-grid-starter
+cd ../stl-hackathon-2026-grid-starter
+git sparse-checkout set --no-cone /val/series.csv
+git sparse-checkout add --no-cone $(grep "Cloud9" val/series.csv | grep -v "Cloud9 GC" | cut -d, -f6 | sed 's|^|/|')
+cd -
+# 2. Extract a small excerpt into the git-ignored local-data/
+pip install zstandard
+STL_DATA_DIR=../stl-hackathon-2026-grid-starter python3 -I tools/grid/extract_clutches.py
+```
+
+A build without `local-data/clutches.json` simply has no Real Clutch card. CI builds it only when the repo variable `GRID_EXCERPT` is `1`. After the hackathon the licence ends, so remove the excerpt and rebuild.
+
+## Sponsor slots and skins shop
+
+There is room for money, switched off by default:
+
+- **Sponsor slots** on the start screen (320×50), the results screen (728×90) and the second screen (300×250). They show sponsors from `public/monetize.json`, rotating every 8 s, or a clearly marked "Your brand here" placeholder. Images must be files the game serves itself, and nothing is clickable, so a kiosk never navigates away.
+- **Skins shop** on the start screen. Owning a skin keeps it open every day. Buying goes through a `Store` port (`src/app/monetize.ts`); the default `NoStore` says purchases aren't switched on, and a real provider would implement `buy()` and call `grant()`.
+- **GRID data and ads don't mix.** Setting `VITE_ADS_LIVE=1` (real ads) also turns Real Clutch off, because the GRID data may not be used commercially, advertising included.
+
 ## Play it
 
 ```bash
@@ -100,7 +132,7 @@ npm run check       # typecheck + unit + build + e2e
 npm run soak -- --minutes 480   # 8-hour booth soak (needs `npx vite preview --port 4173` running)
 ```
 
-The e2e suite plays real runs with the mouse: the full loop, QR card on a phone viewport, player 2 starting from zero, idle reset, abandon mid-drill, reload persistence, the second-monitor board updating with the network off, the offline service worker, the staff reset, the frame-time overlay, the ghost race against today's #1, the animated worst-flick replay and the live crowd heatmap, at 1920×1080 and 2560×1080.
+The e2e suite plays real runs with the mouse: the full loop, QR card on a phone viewport, player 2 starting from zero, idle reset, abandon mid-drill, reload persistence, the second-monitor board updating with the network off, the offline service worker, the staff reset, the frame-time overlay, the ghost race against today's #1, the animated worst-flick replay, the live crowd heatmap, skins, sponsor slots and the shop, and Real Clutch (skipped when the build has no GRID excerpt), at 1920×1080 and 2560×1080.
 
 ## JetBrains tools
 

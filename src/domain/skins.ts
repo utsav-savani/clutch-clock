@@ -27,18 +27,21 @@ export function skinById(id: string): Skin {
   return s;
 }
 
-export function isUnlocked(id: string, bestToday: number): boolean {
+const NONE: ReadonlySet<string> = new Set();
+
+/** Open today (by the booth's best score) or owned (bought in the shop). */
+export function isUnlocked(id: string, bestToday: number, owned: ReadonlySet<string> = NONE): boolean {
   const s = SKINS.find((k) => k.id === id);
-  return !!s && bestToday >= s.unlockAt;
+  return !!s && (bestToday >= s.unlockAt || owned.has(s.id));
 }
 
-export function unlockedSkins(bestToday: number): Skin[] {
-  return SKINS.filter((s) => bestToday >= s.unlockAt);
+export function unlockedSkins(bestToday: number, owned: ReadonlySet<string> = NONE): Skin[] {
+  return SKINS.filter((s) => isUnlocked(s.id, bestToday, owned));
 }
 
-/** The skin to actually use: the player's choice if it is unlocked, else the default. */
-export function resolveSkin(choice: string | null, bestToday: number): string {
-  return choice && isUnlocked(choice, bestToday) ? choice : DEFAULT_SKIN;
+/** The skin to actually use: the player's choice if it is open to them, else the default. */
+export function resolveSkin(choice: string | null, bestToday: number, owned: ReadonlySet<string> = NONE): string {
+  return choice && isUnlocked(choice, bestToday, owned) ? choice : DEFAULT_SKIN;
 }
 
 /** Skins that a new best score opens, in unlock order. */

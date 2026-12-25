@@ -31,6 +31,17 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report/
+      # Real Clutch needs a small excerpt of the GRID hackathon data. The data may never be
+      # committed, so it is built here from the official starter repo. Off unless the repo
+      # variable GRID_EXCERPT is set to 1 (Settings > Secrets and variables > Actions > Variables).
+      - name: Real Clutch excerpt (optional)
+        if: vars.GRID_EXCERPT == '1'
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../grid
+          cd ../grid && git sparse-checkout set --no-cone /val/series.csv
+          git sparse-checkout add --no-cone $(grep "Cloud9" val/series.csv | grep -v "Cloud9 GC" | cut -d, -f6 | sed 's|^|/|')
+          cd - && pip install zstandard
+          STL_DATA_DIR=../grid python3 -I tools/grid/extract_clutches.py
       - run: npm run build
         env:
           VITE_CARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/card.html

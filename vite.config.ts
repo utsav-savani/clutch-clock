@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
  * booth runs with the network unplugged (game, leaderboard window and card page).
  */
 function offlineServiceWorker(): Plugin {
-  const extra = ['index.html', 'board.html', 'card.html', 'icon.svg', 'manifest.webmanifest'];
+  const extra = ['index.html', 'board.html', 'card.html', 'icon.svg', 'manifest.webmanifest', 'monetize.json'];
   return {
     name: 'clutch-offline-sw',
     apply: 'build',

@@ -1,0 +1,5 @@
+{
+  "_note": "Sponsor slots and skin prices. Slots: attract (320x50), results (728x90), board (300x250). Images must be files served by the game (./ads/...). Nothing here is clickable or takes payment.",
+  "sponsors": [],
+  "prices": {}
+}
