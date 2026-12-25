@@ -1,6 +1,6 @@
 import { GameMachine } from '../../src/domain/machine';
 import type { Effect, MachineEvent } from '../../src/domain/machine';
-import { defaultConfig, ARENA } from '../../src/domain/config';
+import { defaultConfig, ARENA, withOverrides } from '../../src/domain/config';
 import { vec } from '../../src/domain/math';
 import { Autoplay } from '../../src/app/autoplay';
 
@@ -103,6 +103,18 @@ describe('GameMachine: the booth loop', () => {
     expect(h.m.phase).toBe('attract');
     expect(h.effects.some((e) => e.type === 'abandoned')).toBe(true);
     expect(h.effects.some((e) => e.type === 'runComplete' || e.type === 'saveEntry')).toBe(false);
+  });
+
+  it('abandons even when each drill is shorter than the idle limit (quick mode): idle time carries across drills', () => {
+    const quick = withOverrides(defaultConfig, { flick: { durationMs: 6000 }, track: { durationMs: 6000 }, hold: { durationMs: 6000 }, timing: { briefMs: 900 } });
+    const m = new GameMachine(quick, () => 1);
+    const out: Effect[] = [];
+    m.dispatch({ type: 'down', pos: center });
+    m.dispatch({ type: 'down', pos: center });
+    for (let t = 0; t < 40_000 && m.phase !== 'attract'; t += 16) out.push(...m.dispatch({ type: 'tick', dtMs: 16 }));
+    expect(m.phase).toBe('attract');
+    expect(out.some((e) => e.type === 'abandoned')).toBe(true);
+    expect(out.some((e) => e.type === 'runComplete' || e.type === 'saveEntry')).toBe(false);
   });
 
   it('returns to attract when the intro sits idle', () => {

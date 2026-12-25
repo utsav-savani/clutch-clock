@@ -5,3 +5,4 @@ test-results/
 playwright-report/
 tools/soak/out/*.raw
 .DS_Store
+dist-preview/

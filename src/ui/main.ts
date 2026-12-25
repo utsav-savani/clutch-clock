@@ -261,9 +261,27 @@ function stepDemo(dt: number): MachineView {
   return demo.view();
 }
 
+// Soak-test bot (only with ?test=1&autoplay=1): plays through the real controller forever.
+let soakBot: Autoplay | null = settings.autoplay ? new Autoplay({ reactionMs: 300, jitter: 10, seed: 1 }) : null;
+let soakRuns = 0;
+function soak(dt: number): void {
+  if (!soakBot) return;
+  const v = controller.view();
+  if (v.phase === 'attract' && v.idleMs > 1000) controller.input({ type: 'down', pos: { x: 800, y: 450 } });
+  else if (v.phase === 'results') {
+    if (!v.results?.saved && v.phaseElapsedMs > 1500) controller.input({ type: 'initials', initials: 'BOT' });
+    else if (v.results?.saved && v.phaseElapsedMs > 1200) {
+      controller.input({ type: 'next' });
+      soakRuns++;
+      soakBot = new Autoplay({ reactionMs: 220 + ((soakRuns * 37) % 200), jitter: 6 + (soakRuns % 20), seed: soakRuns });
+    }
+  } else for (const ev of soakBot.act(v, dt)) controller.input(ev);
+}
+
 function frame(now: number): void {
   const dt = Math.min(100, Math.max(0, now - lastFrame));
   lastFrame = now;
+  soak(dt);
   controller.step(dt);
   const v = controller.view();
   if (document.body.dataset.phase !== v.phase) document.body.dataset.phase = v.phase;
@@ -318,6 +336,7 @@ if (settings.test) {
     board: () => controller.leaderboard().top(10),
     frameTimes: () => Array.from(frameTimes),
     demo: () => demo.view(),
+    soakRuns: () => soakRuns,
   };
 }
 

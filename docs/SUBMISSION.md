@@ -1,0 +1,69 @@
+# Devpost submission pack: Clutch Clock
+
+Deadline: **Jan 12, 2027, 11:00 AM PT = Wed Jan 13, 2027, 12:30 AM IST.** Aim to submit by Jan 11.
+Category: **Category 3: Event Mini Game.**
+
+## 1. Project name and tagline
+**Clutch Clock** — a 90-second booth aim trainer that tells you *how* you miss.
+
+## 2. Text description (features and functionality)
+
+Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. One session is three 30-second drills, then a results screen, about two minutes in total, so the line keeps moving.
+
+- **Flick:** snap to targets before their ring runs out. Every click is measured against the flick direction, so the game knows whether you overshoot or stop short.
+- **Track:** hold the button and stay on a smoothly moving target. Lag behind the target is measured along its velocity.
+- **Hold the Angle:** targets peek from cover after a random delay. Clicking early is a false start, so players learn to pre-aim and react instead of spamming.
+- **Clutch Score and one tip:** a 0–1000 score, a sky-themed tier (Drizzle to Cloudbreaker) and one plain-language coaching tip for the biggest weakness, such as "Your flicks overshoot. Ease off in the last 10% of the swipe."
+- **Live offline leaderboard on a second monitor:** today's top 10, a "now playing" panel and an announcement when someone places. It talks to the game over a BroadcastChannel and works with Wi-Fi off. Scores roll to a new board at local midnight.
+- **Take-home stats card:** a QR code on the results screen opens the player's card on their phone. All the stats are packed into the link itself, so the booth needs no server and nothing is uploaded. The card saves as an image.
+- **Booth-ready:** attract mode with a live bot demo, auto-reset when a player walks away, clean state for every player, a staff menu (Ctrl+Shift+S) to reset the day, end a run, show frame times, mute, export scores, quick mode and bigger targets. A service worker caches the whole game for offline use.
+
+## 3. JetBrains tools used and what each did
+*Fill this in from your own sessions; keep it honest.*
+- **WebStorm:** project development, run configurations in `.run/` (all checks, dev server, unit tests), inspections and refactors, test runner.
+- **Junie:** see "Junie tasks" below; describe what Junie generated or refactored.
+- (Optional) **JetBrains Air:** if you use it.
+- Supporting evidence: `.idea/` and `.junie/` folders committed to the repo.
+
+## 4. Methodology write-up (approach and how it solves the brief)
+
+The brief asks for a fast, fun booth game that needs no tutorial, resets cleanly, survives all-day use and ideally teaches a competitive skill with a local leaderboard that works without Wi-Fi.
+
+We started from the booth's constraints, not the game: a stranger walks up, has two minutes, and leaves; staff are busy; the network is unreliable. So the whole booth loop is one deterministic state machine (attract → intro → three drills → results → attract) written test-first in plain TypeScript with no browser dependencies. Every rule a judge cares about (sessions under three minutes, idle reset, abandon mid-drill, player 2 starting with zero state) is a unit test, and a Playwright suite plays full runs with a real mouse to prove it end to end. A soak script runs the bot back to back for hours and logs frame time and memory.
+
+To make it teach rather than just score, each drill records *how* you miss: landing point along the flick direction, tracking lag along the target's velocity, false starts and reaction time on peeks. A small rule set turns the weakest drill into one sentence a coach would say.
+
+Booth readiness comes from the architecture: storage, clock and messaging are ports, so the leaderboard runs on local storage with a BroadcastChannel to the second monitor, and the stats card lives entirely in a QR link fragment. Nothing needs the internet after the first load.
+
+## 5. Demo video script (under 3:00, public on YouTube)
+Record on the booth device it was built for (a Windows or Mac PC with two monitors, Chrome).
+
+- **0:00–0:10** Gameplay first: fast flicks, hit sparks, "×10 STREAK". Title: *Clutch Clock: a booth game that makes you better in 90 seconds.*
+- **0:10–0:30** Problem: booth games bore people or need babysitting. Clutch Clock runs itself, teaches a real skill and resets for the next fan.
+- **0:30–1:30** One full run: intro target, Flick, Track, Hold the Angle, results with the tip, initials, scan the QR with a phone and show the card.
+- **1:30–1:55** Turn Wi-Fi off on camera. Second monitor leaderboard updates live and announces the new score.
+- **1:55–2:25** Booth proof: walk away and it resets; staff menu; frame-time overlay; soak-test chart.
+- **2:25–2:50** How it was built: WebStorm with the run configurations, Junie working on a task, the test suite running green.
+- **2:50–3:00** Repo and play link.
+
+## 6. Junie tasks (do these in WebStorm and log them in BUILD_DIARY.md)
+These are real improvements, sized for Junie, that give an honest JetBrains story:
+1. "Add a colour-blind-friendly target palette toggle to the staff menu. Keep domain code untouched; add an e2e test." (`src/ui`, `tests/e2e`)
+2. "Generate additional edge-case unit tests for `LeaderboardService` (ties at midnight, 100+ entries, corrupt archive keys)." (`tests/unit`)
+3. "Refactor `src/ui/main.ts` effect handling into a `Director` class with its own file; no behaviour change; all tests must stay green."
+4. "Add a 'personal best this session' line to the results screen when a player beats their earlier run on this machine (by initials)."
+Run `.run/All checks` after each task.
+
+## 7. Bonus: AI-Powered Workflow Story ($1,000)
+Publish `BUILD_DIARY.md` plus a short write-up (repo `docs/` page or blog post) with screenshots of WebStorm/Junie sessions. Put its URL in the bonus field.
+
+## 8. Checklist
+- [ ] Public GitHub repo with source, assets, instructions; LICENSE at root (shows in the About section)
+- [ ] `.idea/` and `.junie/` committed
+- [ ] Judge-accessible build: GitHub Pages link (CI deploys `dist/` on push to main once Pages is enabled with source "GitHub Actions")
+- [ ] Text description (section 2) and JetBrains tool breakdown (section 3)
+- [ ] Methodology write-up (section 4)
+- [ ] Demo video under 3 minutes, public on YouTube, filmed on the booth device
+- [ ] Category 3 selected
+- [ ] Bonus link (optional)
+- [ ] Submitted before Wed Jan 13, 2027, 12:30 AM IST

@@ -1,0 +1,14 @@
+# Build diary
+
+A dated log of what was built, with which tool, and what it saved. This feeds the
+"Best AI-Powered Workflow Story" bonus entry, so every line says honestly who did the work.
+
+| Date | Task | Tool | What it saved / notes |
+|---|---|---|---|
+| 2026-12-25 | Read the hackathon rules and Category 3 brief; chose a browser build (TypeScript + WebGL) so the game runs on any booth PC and judges can play from a link | Claude | Rules list WebStorm and Junie as qualifying JetBrains tools and set no engine |
+| 2026-12-25 | Wrote 75 failing unit tests first for scoring, drills, diagnosis, leaderboard, stats card and the booth state machine, then the pure domain code to pass them | Claude | Whole game loop testable without a browser |
+| 2026-12-25 | App layer: offline daily leaderboard (midnight roll, corrupt-file recovery, quota pruning), second-screen bus, controller, card builder; tests first | Claude | |
+| 2026-12-25 | UI: WebGL sky shader, Canvas 2D arena with pooled particles, synthesised sound, attract-mode bot demo, drill cards, HUD, results with initials picker and QR, staff menu, second-monitor board, phone card page | Claude | |
+| 2026-12-25 | Playwright e2e suite with a real mouse (full loop, reset between players, offline board, service worker) and an 8-hour soak script | Claude | Found and fixed: idle timer reset between drills; service worker cache misses caused by `Vary` headers |
+| | *Open the project in WebStorm, run `.run/All checks`* | WebStorm | |
+| | *Junie tasks (see docs/SUBMISSION.md, "Junie tasks")* | Junie | |

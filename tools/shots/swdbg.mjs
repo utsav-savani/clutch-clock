@@ -1,0 +1,13 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch({ executablePath: '/tmp/chromium', args: ['--no-sandbox'] });
+const ctx = await browser.newContext();
+const page = await ctx.newPage();
+page.on('requestfailed', (r) => console.log('FAIL', r.url(), r.failure()?.errorText));
+await page.goto('http://localhost:4173/');
+await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 });
+console.log(await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).length));
+await ctx.setOffline(true);
+await page.goto('http://localhost:4173/?test=1&mute=1');
+await page.waitForTimeout(1500);
+console.log(await page.evaluate(() => ({ ctrl: !!navigator.serviceWorker.controller, att: !!document.querySelector('[data-testid=attract]') })));
+await browser.close();

@@ -198,7 +198,9 @@ export class GameMachine {
     const from = this.p;
     this.p = to;
     this.phaseElapsed = 0;
-    this.idle = 0;
+    // Idle time carries across drill cards and drills, so a player who walks away is
+    // caught even when drills are shorter than the idle limit.
+    if (to === 'attract' || to === 'intro' || to === 'results') this.idle = 0;
     this.lastCountdown = -1;
     if (to === 'attract') this.clearRun();
     out.push({ type: 'phase', from, to });

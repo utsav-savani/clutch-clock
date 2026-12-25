@@ -3,7 +3,7 @@
 #app {
   position: fixed;
   inset: 0;
-  cursor: url('/crosshair.svg') 16 16, crosshair;
+  cursor: url('../assets/crosshair.svg') 16 16, crosshair;
   touch-action: none;
 }
 #sky,

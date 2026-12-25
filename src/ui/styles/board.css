@@ -1,0 +1,214 @@
+@import './tokens.css';
+
+#sky,
+#burst {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#board-root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  grid-template-rows: auto 1fr auto;
+  gap: 0 3em;
+  padding: 2.4em 3em 0;
+  font-size: clamp(12px, 1.05vw, 22px);
+  background: linear-gradient(90deg, rgba(7, 20, 43, 0.86), rgba(7, 20, 43, 0.55));
+}
+.b-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--glass-line);
+  padding-bottom: 1em;
+}
+.b-head h1 {
+  margin: 0;
+  font: 900 6.4em/0.82 var(--display);
+  text-transform: uppercase;
+}
+.b-head h1 span {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--cream);
+}
+.b-head .meta {
+  text-align: right;
+  font: 700 1em/1.6 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.b-head .meta b {
+  display: block;
+  font: 900 3em/1 var(--display);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.b-list {
+  list-style: none;
+  margin: 1.2em 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.b-list li {
+  display: grid;
+  grid-template-columns: 3.2em 1fr 9em 6.5em;
+  align-items: center;
+  padding: 0.42em 0.8em;
+  border-bottom: 1px solid var(--glass-line);
+  font: 700 1.2em/1 var(--mono);
+  transition:
+    transform 0.5s var(--ease-out),
+    background 0.6s;
+}
+.b-list li .rk {
+  font: 900 2.2em/1 var(--display);
+  color: var(--signal-2);
+}
+.b-list li .in {
+  font: 900 2.4em/1 var(--display);
+  letter-spacing: 0.12em;
+}
+.b-list li .tr {
+  font: 700 0.85em/1 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.b-list li .sc {
+  text-align: right;
+  font: 900 2.6em/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.b-list li.first {
+  background: var(--signal);
+  color: var(--ink);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  padding: 0.8em;
+  border: 0;
+  margin-bottom: 0.3em;
+}
+.b-list li.first .rk {
+  color: var(--ink);
+}
+.b-list li.first .in,
+.b-list li.first .sc {
+  font-size: 3.4em;
+}
+.b-list li.new {
+  animation: newRow 2.4s var(--ease-out);
+}
+@keyframes newRow {
+  0% {
+    transform: translateX(-4%);
+    background: var(--cream);
+    color: var(--ink);
+  }
+  60% {
+    background: rgba(244, 239, 230, 0.35);
+  }
+}
+.b-list li.empty {
+  display: block;
+  font-weight: 400;
+  opacity: 0.6;
+  padding: 1.2em 0;
+}
+.b-live {
+  align-self: start;
+  margin-top: 1.2em;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  padding: 1.6em 1.8em;
+  backdrop-filter: blur(10px);
+}
+.b-live .state {
+  margin: 0.4em 0 0.2em;
+  font: 900 4.6em/0.9 var(--display);
+  text-transform: uppercase;
+}
+.b-live .clock {
+  font: 900 9em/0.9 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--signal);
+}
+.b-live .sub {
+  font: 700 1.4em/1.4 var(--mono);
+}
+.b-live.idle .clock {
+  display: none;
+}
+.b-howto {
+  margin-top: 1.6em;
+  display: grid;
+  gap: 0.8em;
+}
+.b-howto div {
+  display: grid;
+  grid-template-columns: 2.4em 1fr;
+  align-items: baseline;
+  font: 700 1.05em/1.4 var(--mono);
+}
+.b-howto b {
+  font: 900 1.8em/1 var(--display);
+  color: var(--signal-2);
+}
+.b-foot {
+  grid-column: 1 / -1;
+  margin: 0 -3em;
+  padding: 0 3em;
+  border-top: 1px solid var(--glass-line);
+  background: rgba(7, 20, 43, 0.8);
+  font: 700 1em/3em var(--mono);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+}
+.b-foot .ok {
+  color: var(--good);
+}
+.announce {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(7, 20, 43, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.announce.show {
+  opacity: 1;
+  visibility: visible;
+}
+.announce .card {
+  text-align: center;
+}
+.announce.show .card {
+  animation: slamIn 0.6s var(--ease-snap) both;
+}
+@keyframes slamIn {
+  from {
+    transform: scale(0.6) rotate(-3deg);
+    opacity: 0;
+  }
+}
+.announce .who {
+  font: 900 7em/0.9 var(--display);
+  letter-spacing: 0.1em;
+}
+.announce .score {
+  font: 900 18em/0.82 var(--display);
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+}
+.announce .what {
+  font: 900 3.4em/1 var(--display);
+  text-transform: uppercase;
+}

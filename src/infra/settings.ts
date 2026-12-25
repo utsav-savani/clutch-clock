@@ -8,6 +8,7 @@ import type { GameConfig } from '../domain/config';
  *   ?test=1     exposes a read-only test hook on window.__cc
  *   ?mute=1     start muted
  *   ?big=1      larger targets (accessibility)
+ *   ?autoplay=1 with ?test=1: a bot plays forever (soak test)
  */
 export interface Settings {
   config: GameConfig;
@@ -16,6 +17,7 @@ export interface Settings {
   mute: boolean;
   quick: boolean;
   big: boolean;
+  autoplay: boolean;
   cardBaseUrl: string;
 }
 
@@ -47,6 +49,7 @@ export function readSettings(search: string, origin: string, pathname: string): 
     mute: q.get('mute') === '1',
     quick,
     big,
+    autoplay: q.get('test') === '1' && q.get('autoplay') === '1',
     cardBaseUrl,
   };
 }
