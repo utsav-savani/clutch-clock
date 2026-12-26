@@ -1,3 +1,5 @@
+import { INITIALS_ALPHABET } from '../../src/domain/initials';
+import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 export interface V {
@@ -61,4 +63,17 @@ export async function playUntil(page: Page, stop: string, skill = 1, maxMs = 120
     await page.waitForTimeout(25);
   }
   if (holding) await page.mouse.up();
+}
+
+/** Sets the three initials the way a player would, taking the shorter way round the alphabet. */
+export async function pickInitials(page: Page, word: string): Promise<void> {
+  const n = INITIALS_ALPHABET.length;
+  for (let i = 0; i < 3; i++) {
+    const from = INITIALS_ALPHABET.indexOf((await page.getByTestId(`ch-${i}`).textContent()) ?? 'A');
+    const to = INITIALS_ALPHABET.indexOf(word[i]!);
+    const down = (((to - from) % n) + n) % n;
+    const [button, times] = down <= n - down ? [`dn-${i}`, down] : [`up-${i}`, n - down];
+    for (let k = 0; k < times; k++) await page.getByTestId(button).click();
+    await expect(page.getByTestId(`ch-${i}`)).toHaveText(word[i]!);
+  }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { playUntil, view, waitPhase } from './player';
+import { pickInitials, playUntil, view, waitPhase } from './player';
 
 const QUICK = '?test=1&quick=1&mute=1';
 
@@ -14,16 +14,6 @@ async function fresh(page: Page, params = QUICK) {
 async function startRun(page: Page) {
   await page.mouse.click(300, 300);
   await waitPhase(page, 'intro');
-}
-
-async function pickInitials(page: Page, word: string) {
-  for (let i = 0; i < 3; i++) {
-    const target = word[i]!;
-    for (let n = 0; n < 40; n++) {
-      if ((await page.getByTestId(`ch-${i}`).textContent()) === target) break;
-      await page.getByTestId(`dn-${i}`).click();
-    }
-  }
 }
 
 function collectErrors(page: Page): string[] {

@@ -27,6 +27,8 @@ export type MachineEvent =
   | { type: 'down'; pos: Vec2 }
   | { type: 'up'; pos: Vec2 }
   | { type: 'initials'; initials: string }
+  /** The player is changing a letter of their initials. */
+  | { type: 'picking' }
   | { type: 'rank'; rank: number }
   | { type: 'next' }
   | { type: 'staffReset' };
@@ -116,6 +118,8 @@ export class GameMachine {
   private hud: HudView = emptyHud();
   private summary: RunSummary | null = null;
   private saved = false;
+  /** Set once the player touches the initials picker on this results screen. */
+  private picking = false;
   private savedInitials: string | null = null;
   private rank: number | null = null;
   private lastCountdown = -1;
@@ -157,6 +161,10 @@ export class GameMachine {
         this.held = false;
         this.idle = 0;
         if (this.drill) this.recorder.up(this.drill.elapsedMs, ev.pos);
+        break;
+      case 'picking':
+        this.idle = 0;
+        if (this.p === 'results') this.picking = true;
         break;
       case 'initials':
         this.idle = 0;
@@ -233,6 +241,7 @@ export class GameMachine {
     const from = this.p;
     this.p = to;
     this.phaseElapsed = 0;
+    this.picking = false;
     // Idle time carries across drill cards and drills, so a player who walks away is
     // caught even when drills are shorter than the idle limit.
     if (to === 'attract' || to === 'intro' || to === 'results') this.idle = 0;
@@ -318,7 +327,9 @@ export class GameMachine {
         this.tickDrill(dt, out);
         return;
       case 'results':
-        if (!this.saved && (this.phaseElapsed >= t.resultsMs || this.idle >= t.idleMs)) this.save('???', out);
+        // The results window keeps the booth moving, but someone choosing their initials keeps it
+        // open; only walking away (idle) saves "???" over them.
+        if (!this.saved && ((!this.picking && this.phaseElapsed >= t.resultsMs) || this.idle >= t.idleMs)) this.save('???', out);
         else if (this.saved && this.phaseElapsed >= t.afterSaveMs) this.go('attract', out);
         return;
     }

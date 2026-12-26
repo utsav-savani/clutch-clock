@@ -293,6 +293,8 @@ export class Hud {
 // ── results ───────────────────────────────────────────────
 export interface ResultsActions {
   save(initials: string): void;
+  /** A letter of the initials changed. */
+  picking(): void;
   next(): void;
   ui(): void;
 }
@@ -437,6 +439,7 @@ export class ResultsScreen {
 
   private bumpLetter(i: number, step: number): void {
     this.act.ui();
+    this.act.picking();
     this.letters[i] = cycleLetter(this.letters[i] ?? 'A', step);
     const c = this.chars[i]!;
     c.textContent = this.letters[i]!;

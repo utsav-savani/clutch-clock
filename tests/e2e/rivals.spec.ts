@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { playUntil, view, waitPhase } from './player';
+import { pickInitials, playUntil, view, waitPhase } from './player';
 
 // Today's course is the same for everyone (daily seed), so a saved #1 run
 // becomes a ghost the next player races. No ?seed here on purpose.
@@ -17,12 +17,7 @@ async function playAndSave(page: Page, initials: string, skill = 1) {
   await page.mouse.click(300, 300);
   await waitPhase(page, 'intro');
   await playUntil(page, 'results', skill);
-  for (let i = 0; i < 3; i++) {
-    for (let n = 0; n < 40; n++) {
-      if ((await page.getByTestId(`ch-${i}`).textContent()) === initials[i]) break;
-      await page.getByTestId(`dn-${i}`).click();
-    }
-  }
+  await pickInitials(page, initials);
   await page.getByTestId('save').click();
   await expect(page.getByTestId('rank')).toBeVisible();
 }

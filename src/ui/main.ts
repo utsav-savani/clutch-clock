@@ -74,6 +74,7 @@ const results = new ResultsScreen({
     synth.play('save');
     controller.input({ type: 'initials', initials });
   },
+  picking: () => controller.input({ type: 'picking' }),
   next: () => {
     synth.play('ui');
     controller.input({ type: 'next' });

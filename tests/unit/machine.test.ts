@@ -150,6 +150,29 @@ describe('GameMachine: the booth loop', () => {
     expect(second.clutch).toBeLessThan(first.clutch);
   });
 
+  it('does not save "???" over a player who is still picking initials', () => {
+    const h = harness();
+    playRun(h);
+    const t = defaultConfig.timing;
+    // Slowly picking letters for longer than the results window, one tap every 2 s
+    for (let ms = 0; ms < t.resultsMs * 2; ms += 2000) {
+      h.send({ type: 'picking' });
+      h.tick(2000, 50);
+    }
+    expect(h.m.phase).toBe('results');
+    expect(h.m.view().results!.saved).toBe(false);
+    h.send({ type: 'initials', initials: 'UTS' });
+    expect(h.effects.some((e) => e.type === 'saveEntry' && e.entry.initials === 'UTS')).toBe(true);
+  });
+
+  it('still saves "???" when a picker walks away', () => {
+    const h = harness();
+    playRun(h);
+    h.send({ type: 'picking' });
+    h.tick(defaultConfig.timing.idleMs + 100, 50);
+    expect(h.m.view().results!.saved).toBe(true);
+  });
+
   it('is deterministic for the same seed', () => {
     const a = harness(5);
     const b = harness(5);
