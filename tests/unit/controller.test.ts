@@ -36,6 +36,29 @@ describe('GameController: wires the machine to storage, the second screen and th
     expect(url).toMatch(/^https:\/\/cc\.example\/card\.html#c1\.[A-Za-z0-9_-]+$/);
   });
 
+  it('tells a returning player when they beat their own earlier score today', () => {
+    const { c, clock } = setup();
+    c.boards.save('UTS', 1);
+    play(c, clock);
+    expect(c.personalBest()).toBeNull(); // not known until they say who they are
+    c.input({ type: 'initials', initials: 'UTS' });
+    const score = c.view().results!.summary.clutch;
+    expect(c.personalBest()).toEqual({ previous: 1, gain: score - 1 });
+    for (let t = 0; t < 10_000; t += 16) {
+      clock.advance(16);
+      c.step(16);
+    }
+    expect(c.view().phase).toBe('attract');
+    expect(c.personalBest()).toBeNull();
+  });
+
+  it('says nothing about a personal best for a new player', () => {
+    const { c, clock } = setup();
+    play(c, clock);
+    c.input({ type: 'initials', initials: 'NEW' });
+    expect(c.personalBest()).toBeNull();
+  });
+
   it('publishes live progress and board updates for the second monitor', () => {
     const { c, clock, msgs } = setup();
     play(c, clock);

@@ -78,3 +78,22 @@ export class Leaderboard {
     return { day: this.day, entries: this.top(this.capacity) };
   }
 }
+
+export interface PersonalBest {
+  /** The player's best score earlier today. */
+  previous: number;
+  gain: number;
+}
+
+/**
+ * Did this run beat the same initials' best from earlier today? `earlier` is today's board
+ * before this run is saved. Anonymous "???" runs never count.
+ */
+export function personalBest(earlier: readonly Entry[], initials: string, score: number): PersonalBest | null {
+  const me = initials.toUpperCase();
+  if (me === '???') return null;
+  const mine = earlier.filter((e) => e.initials.toUpperCase() === me);
+  if (mine.length === 0) return null;
+  const previous = Math.max(...mine.map((e) => e.score));
+  return score > previous ? { previous, gain: score - previous } : null;
+}

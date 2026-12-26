@@ -310,6 +310,7 @@ export class ResultsScreen {
   private readonly chars: HTMLElement[] = [];
   private letters = ['A', 'A', 'A'];
   private readonly rank = h('div.rank', { 'data-testid': 'rank' });
+  private readonly pb = h('div.pb', { 'data-testid': 'pb' });
   private readonly preview = h('div.preview', { 'data-testid': 'rank-preview' });
   private readonly verdict = h('div.verdict', { 'data-testid': 'verdict' });
   readonly missCanvas = h<'canvas'>('canvas.miss-canvas', { width: 640, height: 300, 'data-testid': 'miss-replay' });
@@ -359,7 +360,7 @@ export class ResultsScreen {
       'div.col.claim.chamfer',
       {},
       h('div.unsaved', {}, h('div.label', {}, 'Claim your spot'), h('h3', {}, 'Your initials'), h('div.picker', {}, ...slots), this.preview, save),
-      h('div.saved', {}, this.rank, h('div.qr', {}, this.qr, h('p', {}, 'Scan to keep your stats card. It opens on your phone, no booth Wi-Fi needed.')), next),
+      h('div.saved', {}, this.rank, this.pb, h('div.qr', {}, this.qr, h('p', {}, 'Scan to keep your stats card. It opens on your phone, no booth Wi-Fi needed.')), next),
     );
     this.el = h(
       'section.screen.results',
@@ -424,6 +425,11 @@ export class ResultsScreen {
     this.advance.style.setProperty('--p', p.toFixed(3));
   }
 
+  /** "New personal best" when the saved initials scored lower earlier today. */
+  setPersonalBest(pb: { previous: number; gain: number } | null): void {
+    setText(this.pb, pb ? `New personal best: +${pb.gain} on your ${pb.previous} from earlier today` : '');
+  }
+
   /** The ghost this run raced (captured during play, before a save can replace it). */
   setGhostRef(g: { initials: string; score: number } | null): void {
     this.ghostRef = g;
@@ -458,6 +464,9 @@ export interface StaffActions {
   openBoard(): void;
   togglePerf(): boolean;
   toggleMute(): boolean;
+  /** Returns true when colour-blind colours are now on. */
+  toggleColourBlind(): boolean;
+  colourBlind(): boolean;
   exportBoard(): void;
   reload(params: string): void;
 }
@@ -499,6 +508,11 @@ export class StaffPanel {
       btn('End current run now', () => a.hardReset(), 'staff-hard'),
       btn('Frame-time overlay: off', (b) => (b.textContent = `Frame-time overlay: ${a.togglePerf() ? 'on' : 'off'}`), 'staff-perf'),
       btn('Sound: on', (b) => (b.textContent = `Sound: ${a.toggleMute() ? 'off' : 'on'}`), 'staff-mute'),
+      btn(
+        `Colour-blind colours: ${a.colourBlind() ? 'on' : 'off'}`,
+        (b) => (b.textContent = `Colour-blind colours: ${a.toggleColourBlind() ? 'on' : 'off'}`),
+        'staff-cvd',
+      ),
       btn("Export today's scores (JSON)", () => a.exportBoard(), 'staff-export'),
       btn('Quick mode (6-second drills)', () => a.reload('quick=1'), 'staff-quick'),
       btn('Bigger targets (accessibility)', () => a.reload('big=1'), 'staff-big'),

@@ -15,6 +15,7 @@ import { $, fmtClock, h, setText } from './dom';
 import { Particles } from './render/particles';
 import { Sky } from './render/sky';
 import { DRILL_INFO } from './screens';
+import { applyFeedbackCss, CVD_KEY, feedbackColors, readColourBlind } from './skins/cvd';
 
 /**
  * Second-monitor leaderboard. Reads the same on-device storage as the game and
@@ -105,6 +106,11 @@ function celebrate(m: Extract<BusMessage, { type: 'result' }>): void {
 
 // ── click heatmap ─────────────────────────────────────────
 const store = browserStore();
+// Same hit / miss colours as the game window, and follow changes made in the staff menu.
+applyFeedbackCss(document.body, feedbackColors(readColourBlind(location.search)));
+addEventListener('storage', (e) => {
+  if (e.key === CVD_KEY || e.key === null) applyFeedbackCss(document.body, feedbackColors(readColourBlind(location.search)));
+});
 function loadHeat(): HeatGrid {
   try {
     const raw = store.getItem(`cc:heat:${boards.todayKey()}`);

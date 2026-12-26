@@ -27,7 +27,7 @@ Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. On
 ## 3. JetBrains tools used and what each did
 *Fill this in from your own sessions; keep it honest.*
 - **WebStorm:** project development, run configurations in `.run/` (all checks, dev server, unit tests), inspections and refactors, test runner.
-- **Junie:** see "Junie tasks" below; describe what Junie generated or refactored.
+- **Junie:** see "Junie task" below; describe what Junie refactored and what you reviewed.
 - (Optional) **JetBrains Air:** if you use it.
 - Supporting evidence: `.idea/` and `.junie/` folders committed to the repo.
 
@@ -57,13 +57,13 @@ Record on the booth device it was built for (a Windows or Mac PC with two monito
 - **2:25–2:50** How it was built: WebStorm with the run configurations, Junie working on a task, the test suite running green.
 - **2:50–3:00** Repo and play link.
 
-## 6. Junie tasks (do these in WebStorm and log them in BUILD_DIARY.md)
-These are real improvements, sized for Junie, that give an honest JetBrains story:
-1. "Add a colour-blind-friendly target palette toggle to the staff menu. Keep domain code untouched; add an e2e test." (`src/ui`, `tests/e2e`)
-2. "Generate additional edge-case unit tests for `LeaderboardService` (ties at midnight, 100+ entries, corrupt archive keys)." (`tests/unit`)
-3. "Refactor `src/ui/main.ts` effect handling into a `Director` class with its own file; no behaviour change; all tests must stay green."
-4. "Add a 'personal best this session' line to the results screen when a player beats their earlier run on this machine (by initials)."
-Run `.run/All checks` after each task.
+## 6. Junie task (do this one in WebStorm and log it in BUILD_DIARY.md)
+Three of the original four improvements are already built and tested (by Claude, logged as such in the diary): the colour-blind palette in the staff menu, the leaderboard edge-case tests, and the personal-best line. One real, Junie-sized task is left so the JetBrains story is honest:
+
+1. Open the repo in WebStorm, open Junie and paste:
+   > Refactor the effect handling in `src/ui/main.ts` (the `director` function and the helpers it uses) into a `Director` class in `src/ui/director.ts`. No behaviour change. Keep `main.ts` wiring only. Run the "All checks" run configuration and keep every test green.
+2. Review Junie's diff in WebStorm, run `.run/All checks`, commit and push.
+3. Add one line to `BUILD_DIARY.md` saying what Junie changed and what you reviewed.
 
 ## 7. Bonus: AI-Powered Workflow Story ($1,000)
 Publish `BUILD_DIARY.md` plus a short write-up (repo `docs/` page or blog post) with screenshots of WebStorm/Junie sessions. Put its URL in the bonus field.

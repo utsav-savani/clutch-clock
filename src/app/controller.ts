@@ -1,7 +1,8 @@
 import type { GameConfig } from '../domain/config';
 import { GameMachine } from '../domain/machine';
 import type { Effect, MachineEvent, MachineView } from '../domain/machine';
-import type { Leaderboard } from '../domain/leaderboard';
+import { personalBest } from '../domain/leaderboard';
+import type { Leaderboard, PersonalBest } from '../domain/leaderboard';
 import { cardUrl } from '../domain/statsCard';
 import { dailySeed } from '../domain/daily';
 import { HeatGrid } from '../domain/heat';
@@ -33,6 +34,7 @@ export class GameController {
   private readonly listeners = new Set<(effects: Effect[]) => void>();
   private sinceLive = Number.POSITIVE_INFINITY;
   private lastCard: string | null = null;
+  private lastPb: PersonalBest | null = null;
   private readonly unsubscribe: () => void;
   private heatGrid: HeatGrid;
   private heatDay: string;
@@ -154,6 +156,11 @@ export class GameController {
     return this.lastCard;
   }
 
+  /** Set once a run is saved under initials that already scored lower earlier today. */
+  personalBest(): PersonalBest | null {
+    return this.lastPb;
+  }
+
   staffResetBoard(): void {
     this.boards.resetToday();
     this.d.store.removeItem(this.ghostKey());
@@ -171,6 +178,7 @@ export class GameController {
     for (const e of effects) {
       if (e.type === 'runComplete' || e.type === 'abandoned') this.saveHeat();
       if (e.type === 'saveEntry') {
+        this.lastPb = personalBest(this.boards.today().top(this.boards.today().capacity), e.entry.initials, e.entry.score);
         const { rank } = this.boards.save(e.entry.initials, e.entry.score);
         if (rank === 1) {
           try {
@@ -185,6 +193,7 @@ export class GameController {
         this.d.bus.publish({ type: 'result', initials: e.entry.initials, score: e.entry.score, rank, tier: e.entry.summary.tier.name });
       } else if (e.type === 'phase' && e.to === 'attract') {
         this.lastCard = null;
+        this.lastPb = null;
         this.d.bus.publish({ type: 'live', phase: 'attract', drill: null, timeLeftMs: null, hits: 0, trackPct: 0, reactionMs: null });
       }
     }

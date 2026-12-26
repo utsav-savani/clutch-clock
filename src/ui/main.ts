@@ -13,7 +13,8 @@ import { browserStore } from '../infra/browserStore';
 import { qrSvg } from '../infra/qr';
 import { readSettings } from '../infra/settings';
 import { $ } from './dom';
-import { ArenaRenderer, COLORS } from './render/arena';
+import { ArenaRenderer, COLORS, setFeedbackColors } from './render/arena';
+import { applyFeedbackCss, feedbackColors, readColourBlind, writeColourBlind } from './skins/cvd';
 import { Sky } from './render/sky';
 import { drawMissReplay } from './render/missReplay';
 import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
@@ -81,6 +82,16 @@ const results = new ResultsScreen({
   },
   ui: () => synth.play('ui'),
 });
+// Colour-blind colours for hit / miss feedback (staff menu; kept on this machine).
+let colourBlind = readColourBlind(location.search);
+const applyColourBlind = () => {
+  const fc = feedbackColors(colourBlind);
+  setFeedbackColors(fc);
+  applyFeedbackCss(document.body, fc);
+  document.body.dataset.cvd = colourBlind ? '1' : '0';
+};
+applyColourBlind();
+
 const staff = new StaffPanel({
   resetBoard: () => {
     controller.staffResetBoard();
@@ -96,6 +107,13 @@ const staff = new StaffPanel({
   },
   togglePerf: () => perf.classList.toggle('on'),
   toggleMute: () => (synth.muted = !synth.muted),
+  colourBlind: () => colourBlind,
+  toggleColourBlind: () => {
+    colourBlind = !colourBlind;
+    writeColourBlind(colourBlind);
+    applyColourBlind();
+    return colourBlind;
+  },
   exportBoard: () => {
     const b = controller.leaderboard();
     const blob = new Blob([JSON.stringify(b.toJSON(), null, 2)], { type: 'application/json' });
@@ -507,6 +525,7 @@ function frame(now: number): void {
       resultsShown = true;
     }
     results.update(v, now, controller.provisionalRank());
+    results.setPersonalBest(controller.personalBest());
     const miss = v.results?.summary.miss;
     if (miss) drawMissReplay(results.missCanvas, miss, now - results.missStartedAt(), cfg.flick.radius);
   } else resultsShown = false;
@@ -536,6 +555,8 @@ requestAnimationFrame(frame);
 if (settings.test) {
   (window as unknown as { __cc: unknown }).__cc = {
     view: () => controller.view(),
+    feedback: () => feedbackColors(colourBlind),
+    day: () => controller.boards.todayKey(),
     toScreen: (p: Vec2) => vp.toScreen(p),
     cardLink: () => controller.cardLink(),
     board: () => controller.leaderboard().top(10),

@@ -450,3 +450,9 @@ export class ArenaRenderer {
 }
 
 export const COLORS = C;
+
+/** Hit / miss colours: green and red by default, a colour-blind pair when staff switch it on. */
+export function setFeedbackColors(fc: { good: string; bad: string }): void {
+  C.good = fc.good;
+  C.bad = fc.bad;
+}

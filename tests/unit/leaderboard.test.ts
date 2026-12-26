@@ -1,4 +1,4 @@
-import { Leaderboard, dayKey, isSameDay } from '../../src/domain/leaderboard';
+import { Leaderboard, dayKey, isSameDay, personalBest } from '../../src/domain/leaderboard';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -55,5 +55,24 @@ describe('Leaderboard', () => {
     expect(b.rankFor(600)).toBe(1);
     expect(b.rankFor(500)).toBe(2);
     expect(b.size).toBe(1);
+  });
+});
+
+describe('personalBest (same initials, earlier today on this machine)', () => {
+  const e = (initials: string, score: number, at = 0) => ({ id: `${initials}${score}${at}`, initials, score, at });
+
+  it('reports the gain when a player beats their own best from earlier', () => {
+    expect(personalBest([e('UTS', 500), e('UTS', 612), e('ZED', 900)], 'UTS', 700)).toEqual({ previous: 612, gain: 88 });
+  });
+
+  it('says nothing on a first run, a slower run or an equal run', () => {
+    expect(personalBest([e('ZED', 900)], 'UTS', 700)).toBeNull();
+    expect(personalBest([e('UTS', 800)], 'UTS', 700)).toBeNull();
+    expect(personalBest([e('UTS', 700)], 'UTS', 700)).toBeNull();
+  });
+
+  it('matches initials whatever the case, and never for the anonymous "???"', () => {
+    expect(personalBest([e('UTS', 100)], 'uts', 200)).toEqual({ previous: 100, gain: 100 });
+    expect(personalBest([e('???', 100)], '???', 900)).toBeNull();
   });
 });

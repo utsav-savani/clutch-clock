@@ -110,6 +110,22 @@ test.describe('booth loop', () => {
     expect(board).toHaveLength(0);
   });
 
+  test('a returning player who beats their earlier score sees a personal-best line', async ({ page }) => {
+    await fresh(page);
+    const day = await page.evaluate(() => (window as unknown as { __cc: { day(): string } }).__cc.day());
+    await page.evaluate((d) => {
+      localStorage.setItem(`cc:board:${d}`, JSON.stringify({ day: d, entries: [{ id: 'early', initials: 'UTS', score: 1, at: Date.now() - 60_000 }] }));
+    }, day);
+    await page.reload();
+    await startRun(page);
+    await playUntil(page, 'results', 1);
+    const score = (await view(page)).results!.summary.clutch;
+    await pickInitials(page, 'UTS');
+    await page.getByTestId('save').click();
+    await expect(page.getByTestId('pb')).toBeVisible();
+    await expect(page.getByTestId('pb')).toHaveText(`New personal best: +${score - 1} on your 1 from earlier today`);
+  });
+
   test('scores survive a reload (stored on the machine)', async ({ page }) => {
     await fresh(page);
     await startRun(page);
