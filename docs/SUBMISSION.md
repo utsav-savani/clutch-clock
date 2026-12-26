@@ -60,6 +60,8 @@ Record on the booth device it was built for (a Windows or Mac PC with two monito
 ## 6. Junie task (do this one in WebStorm and log it in BUILD_DIARY.md)
 Three of the original four improvements are already built and tested (by Claude, logged as such in the diary): the colour-blind palette in the staff menu, the leaderboard edge-case tests, and the personal-best line. One real, Junie-sized task is left so the JetBrains story is honest:
 
+Two ways to run it. **On GitHub (no install):** once the repo secret `JUNIE_API_KEY` is set (key from junie.jetbrains.com/cli), open an issue and comment `@junie-agent` followed by the prompt below; the `Junie` workflow runs Junie and opens a pull request. **In WebStorm:**
+
 1. Open the repo in WebStorm, open Junie and paste:
    > Refactor the effect handling in `src/ui/main.ts` (the `director` function and the helpers it uses) into a `Director` class in `src/ui/director.ts`. No behaviour change. Keep `main.ts` wiring only. Run the "All checks" run configuration and keep every test green.
 2. Review Junie's diff in WebStorm, run `.run/All checks`, commit and push.
