@@ -42,6 +42,8 @@ export async function playUntil(page: Page, stop: string, skill = 1, maxMs = 120
         shot.add(key);
         const p = await toScreen(page, t.pos);
         await page.mouse.move(p.x, p.y, { steps: 2 });
+        // A drill can end while aiming; don't click a button on the next screen.
+        if ((await view(page)).phase !== v.phase) break;
         await page.mouse.down();
         await page.mouse.up();
       }
