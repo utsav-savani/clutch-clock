@@ -1,0 +1,104 @@
+{
+  "slides": [
+    {
+      "id": "tests",
+      "seconds": 10
+    },
+    {
+      "id": "junie",
+      "seconds": 11
+    },
+    {
+      "id": "diary",
+      "seconds": 9
+    },
+    {
+      "id": "end",
+      "seconds": 9
+    }
+  ],
+  "captions": [
+    {
+      "id": "title",
+      "kind": "title",
+      "line": "A booth game that makes you <em>better</em> in 90 seconds"
+    },
+    {
+      "id": "problem",
+      "kick": "The booth problem",
+      "line": "Most booth games bore people,<br>or need staff to <em>babysit</em> them",
+      "pos": "right"
+    },
+    {
+      "id": "selfrun",
+      "kick": "Clutch Clock runs itself",
+      "line": "A live bot demo pulls people in.<br>It teaches a real skill, then <em>resets</em>",
+      "pos": "right"
+    },
+    {
+      "id": "offline",
+      "kick": "Wi-Fi off",
+      "line": "From here on, <em>no network</em>.<br>Everything still works",
+      "pos": "right"
+    },
+    {
+      "id": "intro",
+      "kick": "No tutorial",
+      "line": "Click the cloud.<br>That is the <em>whole</em> tutorial"
+    },
+    {
+      "id": "flick",
+      "kick": "Drill 1 \u00b7 Flick",
+      "line": "Race today's #1 as a <em>ghost</em>,<br>live, on the same course"
+    },
+    {
+      "id": "track",
+      "kick": "Drill 2 \u00b7 Track",
+      "line": "Stay on a moving target.<br>The game measures your <em>lag</em>"
+    },
+    {
+      "id": "hold",
+      "kick": "Drill 3 \u00b7 Hold the angle",
+      "line": "React the moment<br>an enemy <em>peeks</em>"
+    },
+    {
+      "id": "results",
+      "kick": "Results",
+      "line": "A verdict, a slow-motion replay<br>of your worst flick, and <em>one tip</em>",
+      "pos": "low,right"
+    },
+    {
+      "id": "save",
+      "kick": "Saved on this machine",
+      "line": "Initials go on <em>today's</em> board.<br>Scan the QR for your card",
+      "pos": "low,right"
+    },
+    {
+      "id": "board",
+      "kick": "Second monitor",
+      "line": "The board announces the new score.<br>The crowd <em>heatmap</em> fills in"
+    },
+    {
+      "id": "phone",
+      "kick": "Your stats card",
+      "line": "On your phone.<br>No app, <em>no account</em>",
+      "pos": ""
+    },
+    {
+      "id": "staff",
+      "kick": "Staff menu \u00b7 Ctrl+Shift+S",
+      "line": "Reset the day, end a run,<br>export scores, big targets"
+    },
+    {
+      "id": "walkaway",
+      "kick": "Walk away mid-run",
+      "line": "Nobody playing? It gives up<br>and <em>resets</em> for the next fan"
+    },
+    {
+      "id": "bot",
+      "kick": "Footage",
+      "line": "Gameplay played by the game's<br>own <em>test bot</em>, frame by frame",
+      "pos": "top,right"
+    }
+  ]
+}

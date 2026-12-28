@@ -38,6 +38,20 @@ const store = browserStore();
 const bus = broadcastBus();
 const synth = new Synth();
 synth.muted = settings.mute;
+// Test mode keeps a log of every sound, so the demo video can render the same sounds offline.
+const soundLog: { t: number; s: string; pan?: number; intensity?: number; on?: boolean }[] = [];
+if (settings.test) {
+  const play = synth.play.bind(synth);
+  const setHum = synth.setHum.bind(synth);
+  synth.play = (s, pan, intensity) => {
+    soundLog.push({ t: performance.now(), s, pan, intensity });
+    play(s, pan, intensity);
+  };
+  synth.setHum = (on, intensity) => {
+    soundLog.push({ t: performance.now(), s: 'hum', on, intensity });
+    setHum(on, intensity);
+  };
+}
 // Everyone plays today's course (one seed per booth day) unless ?seed= pins one.
 const fixedSeed = settings.seed;
 const controller = new GameController({
@@ -474,6 +488,7 @@ if (settings.test) {
     realClutch: () => (rc ? { id: rc.run.clutch.id, view: rc.run.view(), result: rc.run.result() } : null),
     proClutches: () => PRO_CLUTCHES.length,
     soakRuns: () => soakRuns,
+    sounds: () => soundLog.slice(),
   };
 }
 
