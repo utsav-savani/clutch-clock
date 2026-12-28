@@ -1,8 +1,9 @@
 name: Junie
 
 # JetBrains Junie, run on GitHub. Mention @junie-agent in an issue or pull request comment
-# and Junie works on the task and opens a pull request. Runs on your own OpenAI key
-# (repo secret OPEN_AI_KEY); to use a JetBrains AI plan instead, swap in junie_api_key.
+# and Junie works on the task and opens a pull request. Runs on your own Google Gemini key
+# (repo secret GOOGLE_API_KEY). Alternatives: openai_api_key with secret OPEN_AI_KEY and model gpt,
+# or junie_api_key for a JetBrains AI plan.
 # Only the repo owner can start it, so strangers on this public repo can't spend the key.
 
 on:
@@ -37,5 +38,5 @@ jobs:
         id: junie
         uses: JetBrains/junie-github-action@v1
         with:
-          openai_api_key: ${{ secrets.OPEN_AI_KEY }}
-          model: gpt
+          google_api_key: ${{ secrets.GOOGLE_API_KEY }}
+          model: gemini-pro
