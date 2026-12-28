@@ -27,7 +27,7 @@ Clutch Clock is a mouse-only mini game built for Cloud9 and JetBrains booths. On
 ## 3. JetBrains tools used and what each did
 *Fill this in from your own sessions; keep it honest.*
 - **WebStorm:** project development, run configurations in `.run/` (all checks, dev server, unit tests), inspections and refactors, test runner.
-- **Junie:** see "Junie task" below; describe what Junie refactored and what you reviewed.
+- **Junie:** refactored the effect handling in `main.ts` into a tested `Director` class (53 new unit tests) and fixed an e2e timing race; run on GitHub from issue #1, merged as PR #2 after a full test run. See "Junie task" below.
 - (Optional) **JetBrains Air:** if you use it.
 - Supporting evidence: `.idea/` and `.junie/` folders committed to the repo.
 
@@ -57,8 +57,8 @@ Record on the booth device it was built for (a Windows or Mac PC with two monito
 - **2:25–2:50** How it was built: WebStorm with the run configurations, Junie working on a task, the test suite running green.
 - **2:50–3:00** Repo and play link.
 
-## 6. Junie task (do this one in WebStorm and log it in BUILD_DIARY.md)
-Three of the original four improvements are already built and tested (by Claude, logged as such in the diary): the colour-blind palette in the staff menu, the leaderboard edge-case tests, and the personal-best line. One real, Junie-sized task is left so the JetBrains story is honest:
+## 6. Junie task (done Dec 28, logged in BUILD_DIARY.md)
+Three of the original four improvements were built and tested by Claude (logged as such in the diary): the colour-blind palette in the staff menu, the leaderboard edge-case tests, and the personal-best line. The fourth, the Director refactor, was done by Junie on GitHub (issue #1, PR #2) and merged after a full test run. How it was run:
 
 Two ways to run it. **On GitHub (no install):** once the repo secret `OPEN_AI_KEY` is set (your own OpenAI key; the workflow notes the Gemini and JetBrains AI alternatives), open an issue and comment `@junie-agent` followed by the prompt below; the `Junie` workflow runs Junie and opens a pull request. **In WebStorm:**
 
