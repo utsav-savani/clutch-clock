@@ -5,28 +5,28 @@ import { GameController } from '../app/controller';
 import type { Clock } from '../app/ports';
 import { Viewport } from '../app/viewport';
 import { GameMachine } from '../domain/machine';
-import type { Effect, MachineEvent, MachineView } from '../domain/machine';
+import type { MachineEvent, MachineView } from '../domain/machine';
 import type { Vec2 } from '../domain/math';
 import { Synth } from '../infra/audio';
 import { broadcastBus } from '../infra/broadcastBus';
 import { browserStore } from '../infra/browserStore';
-import { qrSvg } from '../infra/qr';
 import { readSettings } from '../infra/settings';
+import { Director } from './director';
 import { $ } from './dom';
-import { ArenaRenderer, COLORS, setFeedbackColors } from './render/arena';
+import { ArenaRenderer, setFeedbackColors } from './render/arena';
 import { applyFeedbackCss, feedbackColors, readColourBlind, writeColourBlind } from './skins/cvd';
 import { Sky } from './render/sky';
 import { drawMissReplay } from './render/missReplay';
 import { AttractScreen, BriefScreen, Hud, introScreen, ResultsScreen, StaffPanel, Toast } from './screens';
 import { h } from './dom';
-import { SKINS, isUnlocked, newlyUnlocked, resolveSkin } from '../domain/skins';
+import { SKINS, isUnlocked, resolveSkin } from '../domain/skins';
 import { NoStore, parseMonetize, rotate } from '../app/monetize';
 import type { MonetizeConfig } from '../app/monetize';
 import { ShopPanel } from './shop';
 import { paletteFor } from './skins/palettes';
 import { PRO_CLUTCHES } from '../app/proClutches';
 import { REAL_CLUTCH_DEFAULTS, RealClutchRun, pickClutch } from '../domain/realClutch';
-import type { ProClutch, RealClutchEvent } from '../domain/realClutch';
+import type { ProClutch } from '../domain/realClutch';
 import { RealClutchScreen, clutchContext } from './realClutchScreen';
 
 const settings = readSettings(location.search, location.origin, location.pathname);
@@ -244,26 +244,6 @@ function endRc(): void {
   arena.fx.clear();
   refreshProCard();
 }
-function rcEffects(evs: RealClutchEvent[], now: number): void {
-  if (!rc) return;
-  for (const ev of evs) {
-    if (ev.type === 'appear') synth.play('peek', pan(ev.pos.x));
-    else if (ev.type === 'kill') {
-      const fast = ev.deltaMs <= 0;
-      synth.play(fast ? 'perfect' : 'hit', pan(ev.pos.x));
-      arena.fx.burst(ev.pos.x, ev.pos.y, 18, fast ? COLORS.signal2 : COLORS.cream);
-      arena.fx.ring(ev.pos.x, ev.pos.y, 30, 120, COLORS.cream, 0.35, 5);
-      const d = `${fast ? '−' : '+'}${(Math.abs(ev.deltaMs) / 1000).toFixed(2)}s`;
-      arena.fx.popup(ev.pos.x, ev.pos.y - 50, d, fast ? COLORS.good : COLORS.bad, 40);
-      arena.kick(4);
-    } else if (ev.type === 'miss') synth.play('miss', pan(ev.pos.x));
-    else if (ev.type === 'end') {
-      rc.doneAt = now;
-      synth.play(ev.outcome === 'lost' ? 'buzzer' : 'results');
-      rcScreen.showResult(rc.run.clutch, rc.run.result()!);
-    }
-  }
-}
 refreshProCard();
 
 // ── viewport ──────────────────────────────────────────────
@@ -309,7 +289,7 @@ app.addEventListener('pointerdown', (e) => {
   if (staff.open || shop.isOpen) return;
   if (rc) {
     if (rc.doneAt !== null) rc.doneAt = performance.now();
-    rcEffects(rc.run.down(toArena(e)), performance.now());
+    director.realClutch(rc.run.down(toArena(e)), performance.now(), rc);
     return;
   }
   catchUp(e);
@@ -334,86 +314,15 @@ addEventListener('keydown', (e) => {
 addEventListener('blur', () => send({ type: 'up', pos: controller.view().cursor }));
 
 // ── effects → juice & sound ───────────────────────────────
-const pan = (x: number) => (x / 1600) * 2 - 1;
-
-function director(effects: Effect[], audible: boolean): void {
-  for (const e of effects) {
-    if (e.type === 'fx' && e.ghost) {
-      if (e.event.type === 'hit') arena.fx.ring(e.event.pos.x, e.event.pos.y, 20, 60, '#BFE3FF', 0.35, 3);
-      continue;
-    }
-    if (e.type === 'fx') {
-      const ev = e.event;
-      if (ev.type === 'hit') {
-        const fast = ev.timeMs < (e.drill === 'hold' ? 260 : 380);
-        arena.fx.burst(ev.pos.x, ev.pos.y, e.drill === 'intro' ? 36 : 16, fast ? COLORS.signal2 : COLORS.cream);
-        arena.fx.burst(ev.pos.x, ev.pos.y, 8, COLORS.signal, 420);
-        arena.fx.ring(ev.pos.x, ev.pos.y, 30, fast ? 140 : 100, COLORS.cream, 0.35, 5);
-        if (e.drill !== 'intro') arena.fx.popup(ev.pos.x, ev.pos.y - 40, `${Math.round(ev.timeMs)}ms`, fast ? COLORS.signal2 : COLORS.cream, fast ? 40 : 32);
-        arena.kick(e.drill === 'intro' ? 8 : 3);
-        sky.flash = Math.min(1, sky.flash + 0.6);
-        if (audible) synth.play(ev.quality > 0.75 && fast ? 'perfect' : 'hit', pan(ev.pos.x), Math.min(1, ev.quality + 0.2));
-        if (audible && e.drill === 'hold' && ev.timeMs < 250) hud.callout('Clutch!');
-      } else if (ev.type === 'miss') {
-        arena.fx.ring(ev.pos.x, ev.pos.y, 4, 26, COLORS.bad, 0.3, 3);
-        if (audible) synth.play('miss', pan(ev.pos.x));
-      } else if (ev.type === 'expire') {
-        arena.fx.ring(ev.pos.x, ev.pos.y, 38, 12, COLORS.bad, 0.3, 4);
-        arena.fx.popup(ev.pos.x, ev.pos.y - 30, 'TOO SLOW', COLORS.bad, 26);
-        if (audible) synth.play('expire', pan(ev.pos.x));
-      } else if (ev.type === 'falseStart') {
-        arena.fx.popup(ev.pos.x, ev.pos.y - 30, 'TOO EARLY', COLORS.bad, 34);
-        arena.kick(5);
-        if (audible) synth.play('falseStart', pan(ev.pos.x));
-      } else if (ev.type === 'spawn' && e.drill === 'hold') {
-        if (audible) synth.play('peek', pan(ev.pos.x));
-      } else if (ev.type === 'engage' || ev.type === 'disengage') {
-        if (audible) synth.setHum(ev.type === 'engage');
-      }
-    } else if (e.type === 'countdown') {
-      if (audible) synth.play('countdown');
-    } else if (e.type === 'phase' && audible) {
-      if (e.to === 'brief') {
-        brief.reset();
-        synth.play('brief');
-      }
-      if (e.to === 'flick' || e.to === 'track' || e.to === 'hold') synth.play('go');
-      if ((e.from === 'flick' || e.from === 'track' || e.from === 'hold') && e.to !== 'attract') {
-        synth.play('buzzer');
-        arena.kick(6);
-      }
-      if (e.from === 'track') synth.setHum(false);
-      if (e.to === 'results') setTimeout(() => synth.play('results'), 350);
-      if (e.to === 'attract') {
-        synth.setHum(false);
-        attract.setBoard(controller.leaderboard().top(5));
-        attract.setGhost(controller.ghostInfo());
-        results.setQr(null);
-        arena.fx.clear();
-        demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
-        demoBot = new Autoplay({ reactionMs: 520, jitter: 8, seed: (Math.random() * 1000) | 0 });
-      }
-      if (e.to === 'intro') arena.fx.clear();
-    }
-    if (audible && e.type === 'fx' && e.event.type === 'hit' && e.drill === 'flick') {
-      const s = controller.view().hud.streak;
-      if (s === 5 || s === 10 || s === 20 || s === 30) hud.callout(`×${s} streak`);
-    }
-  }
-}
-
-controller.onEffects((effects) => {
-  director(effects, true);
-  if (effects.some((e) => e.type === 'saveEntry')) {
-    const link = controller.cardLink();
-    results.setQr(link ? qrSvg(link) : null);
-    attract.setBoard(controller.leaderboard().top(5));
-    attract.setGhost(controller.ghostInfo());
-    const opened = newlyUnlocked(knownBest, bestToday());
-    applySkin();
-    if (opened.length) toast.show(`New skin for everyone today: ${opened.map((k) => k.name).join(', ')}`);
-  }
+const director = new Director({
+  controller, synth, arena, sky, hud, brief, attract, results, toast, rcScreen,
+  resetDemo: () => {
+    demo = new GameMachine(cfg, () => (Math.random() * 2 ** 32) >>> 0);
+    demoBot = new Autoplay({ reactionMs: 520, jitter: 8, seed: (Math.random() * 1000) | 0 });
+  },
+  skins: { knownBest: () => knownBest, apply: applySkin },
 });
+controller.onEffects((effects) => director.handle(effects, true));
 
 // Second screen asked for the board: the controller answers via the bus; nothing else to do here.
 bus.subscribe(() => undefined);
@@ -442,8 +351,8 @@ function moodFor(v: MachineView): [number, number] {
 
 function stepDemo(dt: number): MachineView {
   if (demo.phase === 'attract') demo.dispatch({ type: 'down', pos: { x: 800, y: 450 } });
-  for (const ev of demoBot.act(demo.view(), dt)) director(demo.dispatch(ev), false);
-  director(demo.dispatch({ type: 'tick', dtMs: dt }), false);
+  for (const ev of demoBot.act(demo.view(), dt)) director.handle(demo.dispatch(ev), false);
+  director.handle(demo.dispatch({ type: 'tick', dtMs: dt }), false);
   if (demo.phase === 'results') {
     demo.dispatch({ type: 'staffReset' });
     demoBot = new Autoplay({ reactionMs: 460 + Math.random() * 160, jitter: 8, seed: (Math.random() * 1000) | 0 });
@@ -471,7 +380,7 @@ function soak(dt: number): void {
 function frameRc(now: number, dt: number): void {
   if (!rc) return;
   if (document.body.dataset.phase !== 'realclutch') document.body.dataset.phase = 'realclutch';
-  rcEffects(rc.run.tick(dt), now);
+  director.realClutch(rc.run.tick(dt), now, rc);
   if (rc && rc.doneAt !== null && now - rc.doneAt > RC_IDLE_MS) endRc();
   if (!rc) return;
   const view = rc.run.view();
