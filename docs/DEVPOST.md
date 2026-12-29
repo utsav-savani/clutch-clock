@@ -3,7 +3,7 @@
 Checked on Dec 28 against the rules at cloud9.devpost.com/rules.
 - **Deadline:** Jan 12, 2027, 11:00 AM PT (Jan 13, 12:30 AM IST).
 - **Category:** Category 3, Event Mini Game.
-- **Still missing:** the YouTube link, which comes after the upload.
+- **Video:** public on YouTube since Dec 29.
 
 ## Project name
 Clutch Clock
@@ -19,7 +19,7 @@ Category 3: Event Mini Game
 - Source code (MIT): https://github.com/utsav-savani/clutch-clock
 
 ## Video demo link
-(YouTube link, once it's public)
+https://youtu.be/0xTki--MwJo
 
 ## Bonus: Best AI-Powered Workflow Story (link)
 https://github.com/utsav-savani/clutch-clock/blob/main/AI_SHOWCASE.md
